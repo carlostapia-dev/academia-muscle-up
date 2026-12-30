@@ -113,7 +113,7 @@ window.caliSupabase = (() => {
         async loadPublishedBlogArticles() {
             if (!baseUrl || !apiKey) return [];
             const query = new URLSearchParams({
-                select: "slug,title,category,summary,action,sections,published_at",
+                select: "slug,title,category,summary,action,sections,sources,published_at",
                 status: "eq.published",
                 published_at: `lte.${new Date().toISOString()}`,
                 order: "published_at.desc",
@@ -142,7 +142,8 @@ window.caliSupabase = (() => {
                     summary: row.summary,
                     action: row.action,
                     readTime: `${Math.max(1, Math.ceil(wordCount / 180))} min`,
-                    sections
+                    sections,
+                    sources: Array.isArray(row.sources) ? row.sources : []
                 };
             });
         },

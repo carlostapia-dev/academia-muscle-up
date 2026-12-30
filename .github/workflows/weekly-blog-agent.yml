@@ -1,0 +1,198 @@
+name: Weekly blog agent
+
+on:
+  schedule:
+    - cron: "0 23 * * 0"
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-blog-agent
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Chile schedule
+        id: guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" != "workflow_dispatch" ]; then
+            local_slot="$(TZ=America/Santiago date +%u-%H)"
+            if [ "$local_slot" != "7-20" ]; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "This scheduled run is outside Sunday at 20:00 in America/Santiago."
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check required GitHub secrets
+        id: secrets
+        if: steps.guard.outputs.run == 'true'
+        env:
+          CLAUDE_TOKEN: ${{ secrets.CLAUDECODEOAUTHTOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASEURL }}
+          WEBHOOK_SECRET: ${{ secrets.BLOGWEBHOOKSECRET }}
+        run: |
+          if [ -z "$CLAUDE_TOKEN" ] || [ -z "$SUPABASE_URL" ] || [ -z "$WEBHOOK_SECRET" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Weekly drafting is paused until CLAUDECODEOAUTHTOKEN, SUPABASEURL, and BLOGWEBHOOKSECRET are configured."
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Load editorial context from Supabase
+        if: steps.guard.outputs.run == 'true' && steps.secrets.outputs.configured == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASEURL }}
+          WEBHOOK_SECRET: ${{ secrets.BLOGWEBHOOKSECRET }}
+        run: |
+          mkdir -p content
+          curl --fail --silent --show-error \
+            --request POST "$SUPABASE_URL/functions/v1/blog-editorial-context" \
+            --header "Content-Type: application/json" \
+            --header "x-blog-webhook-secret: $WEBHOOK_SECRET" \
+            --data '{}' \
+            --output content/blog-editorial-context.json
+
+      - name: Research and write a reviewable draft
+        if: steps.guard.outputs.run == 'true' && steps.secrets.outputs.configured == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDECODEOAUTHTOKEN }}
+          prompt: |
+            Prepare one original Spanish-language calisthenics blog article for Academia Muscle Up.
+
+            Read Pages/Blog.razor and content/blog-editorial-context.json. Avoid repeating a topic already covered by an existing article. Use the recent editorial feedback as guidance, but never include personal, account, or confidential information in the article.
+
+            Research at least two trustworthy, directly relevant sources. Prefer peer-reviewed research, systematic reviews, and recognized sports-science or public-health organizations. Open the source pages and verify each claim. Do not invent sources, quotations, study results, publication years, or URLs. If you cannot verify at least two suitable sources, do not create the draft.
+
+            Write exactly one file, content/blog-draft.json, as valid JSON with exactly these top-level fields:
+            - slug: lowercase ASCII words separated by hyphens
+            - title: 5-160 characters
+            - category: 2-80 characters
+            - summary: 20-500 characters
+            - action: 10-500 characters, one practical step
+            - sections: 2-8 objects, each with only title (3-120 characters) and content (20-2500 characters)
+            - sources: 2-8 objects, each with only title, url, publisher, year, and claim; use HTTPS URLs, a string or null for year, and a concise claim supported by that source
+
+            Keep the article practical and cautious. Do not diagnose injuries or present training advice as medical treatment. Do not modify any other file, commit, push, publish, or create a pull request.
+          claude_args: |
+            --model sonnet
+            --max-turns 12
+            --allowedTools "Read,Write,Edit,WebSearch,WebFetch"
+
+      - name: Verify generated files
+        if: steps.guard.outputs.run == 'true' && steps.secrets.outputs.configured == 'true'
+        run: |
+          python - <<'PY'
+          import subprocess
+          import sys
+
+          result = subprocess.run(
+              ["git", "status", "--short", "--untracked-files=all"],
+              check=True,
+              capture_output=True,
+              text=True,
+          )
+          paths = [line[3:] for line in result.stdout.splitlines()]
+          expected = {
+              "content/blog-editorial-context.json",
+              "content/blog-draft.json",
+          }
+          if set(paths) != expected or len(paths) != len(expected):
+              print("Unexpected generated files; refusing to send this draft:")
+              print("\n".join(paths))
+              sys.exit(1)
+          PY
+
+      - name: Validate generated article
+        if: steps.guard.outputs.run == 'true' && steps.secrets.outputs.configured == 'true'
+        run: |
+          python - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          path = Path("content/blog-draft.json")
+          if not path.is_file():
+              raise SystemExit("Claude did not create content/blog-draft.json.")
+          raw = path.read_text(encoding="utf-8")
+          if len(raw.encode("utf-8")) > 32768:
+              raise SystemExit("The generated article exceeds 32 KB.")
+          article = json.loads(raw)
+          required = {"slug", "title", "category", "summary", "action", "sections", "sources"}
+          if not isinstance(article, dict) or set(article) != required:
+              raise SystemExit("The article must contain exactly the required fields.")
+          if not isinstance(article["slug"], str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", article["slug"]):
+              raise SystemExit("The article slug is invalid.")
+          limits = {"title": (5, 160), "category": (2, 80), "summary": (20, 500), "action": (10, 500)}
+          for name, (minimum, maximum) in limits.items():
+              value = article[name]
+              if not isinstance(value, str) or not minimum <= len(value.strip()) <= maximum:
+                  raise SystemExit(f"The {name} field has an invalid length.")
+          sections = article["sections"]
+          if not isinstance(sections, list) or not 2 <= len(sections) <= 8:
+              raise SystemExit("The article must have 2-8 sections.")
+          for section in sections:
+              if not isinstance(section, dict) or set(section) != {"title", "content"}:
+                  raise SystemExit("A section has an invalid shape.")
+              if not isinstance(section["title"], str) or not 3 <= len(section["title"].strip()) <= 120:
+                  raise SystemExit("A section title has an invalid length.")
+              if not isinstance(section["content"], str) or not 20 <= len(section["content"].strip()) <= 2500:
+                  raise SystemExit("A section body has an invalid length.")
+          sources = article["sources"]
+          if not isinstance(sources, list) or not 2 <= len(sources) <= 8:
+              raise SystemExit("The article must cite 2-8 sources.")
+          for source in sources:
+              if not isinstance(source, dict) or set(source) != {"title", "url", "publisher", "year", "claim"}:
+                  raise SystemExit("A source has an invalid shape.")
+              if not isinstance(source["title"], str) or not 3 <= len(source["title"].strip()) <= 240:
+                  raise SystemExit("A source title has an invalid length.")
+              if not isinstance(source["publisher"], str) or not 2 <= len(source["publisher"].strip()) <= 120:
+                  raise SystemExit("A source publisher has an invalid length.")
+              if not isinstance(source["claim"], str) or not 10 <= len(source["claim"].strip()) <= 500:
+                  raise SystemExit("A source claim has an invalid length.")
+              if source["year"] is not None and not isinstance(source["year"], (str, int)):
+                  raise SystemExit("A source year must be text, a number, or null.")
+              parsed = urlparse(source["url"]) if isinstance(source["url"], str) else None
+              if not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+                  raise SystemExit("A source URL must be a valid HTTPS URL without embedded credentials.")
+          print("Article structure and references are valid.")
+          PY
+
+      - name: Submit draft to Supabase and Slack
+        if: steps.guard.outputs.run == 'true' && steps.secrets.outputs.configured == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASEURL }}
+          WEBHOOK_SECRET: ${{ secrets.BLOGWEBHOOKSECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST "$SUPABASE_URL/functions/v1/blog-pipeline" \
+            --header "Content-Type: application/json" \
+            --header "x-blog-webhook-secret: $WEBHOOK_SECRET" \
+            --data-binary @content/blog-draft.json \
+            --output "$RUNNER_TEMP/blog-pipeline-response.json"
+          python - "$RUNNER_TEMP/blog-pipeline-response.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          result = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          if result.get("notified") is not True:
+              raise SystemExit("Supabase did not confirm delivery of the draft to Slack.")
+          print("Draft saved in Supabase and sent to Slack for review.")
+          PY
+
+      - name: Remove temporary editorial context
+        if: always()
+        run: rm -f content/blog-editorial-context.json content/blog-draft.json

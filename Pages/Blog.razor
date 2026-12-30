@@ -61,6 +61,32 @@ else
                 </div>
             </div>
         </div>
+        @if (article.Sources.Count > 0)
+        {
+            <section class="border-top border-secondary mt-4 pt-3" aria-labelledby="article-sources-title">
+                <h2 id="article-sources-title" class="h6 text-white">Fuentes y lecturas</h2>
+                <ul class="mb-0">
+                    @foreach (var source in article.Sources)
+                    {
+                        <li class="text-secondary mb-2">
+                            @if (Uri.TryCreate(source.Url, UriKind.Absolute, out var sourceUri) && sourceUri.Scheme == Uri.UriSchemeHttps)
+                            {
+                                <a href="@sourceUri.AbsoluteUri" target="_blank" rel="noopener noreferrer">@source.Title</a>
+                            }
+                            else
+                            {
+                                <span>@source.Title</span>
+                            }
+                            — @source.Publisher@if (!string.IsNullOrWhiteSpace(source.Year))
+                            {
+                                <span> (@source.Year)</span>
+                            }
+                            <span class="d-block small">@source.Claim</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
     </article>
 
     @if (!ArticleIndex.HasValue && string.IsNullOrWhiteSpace(ArticleSlug))
@@ -260,11 +286,21 @@ else
         public string Summary { get; set; } = "";
         public string Action { get; set; } = "";
         public List<BlogSection> Sections { get; set; } = new();
+        public List<BlogSource> Sources { get; set; } = new();
     }
 
     private sealed class BlogSection
     {
         public string Title { get; set; } = "";
         public string Content { get; set; } = "";
+    }
+
+    private sealed class BlogSource
+    {
+        public string Title { get; set; } = "";
+        public string Url { get; set; } = "";
+        public string Publisher { get; set; } = "";
+        public string Year { get; set; } = "";
+        public string Claim { get; set; } = "";
     }
 }

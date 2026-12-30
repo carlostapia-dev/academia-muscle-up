@@ -21,9 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - run: dotnet restore CalisteniaLab.csproj
       - run: dotnet build CalisteniaLab.csproj --no-restore --configuration Release
       - run: node --check wwwroot/js/cali-supabase.js
+      - run: deno check supabase/functions/blog-webhook/index.ts supabase/functions/blog-pipeline/index.ts supabase/functions/blog-editorial-context/index.ts supabase/functions/slack-blog-approval/index.ts
 
   deploy:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'

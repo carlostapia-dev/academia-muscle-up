@@ -66,48 +66,25 @@ Sin esas variables de Supabase las lecturas públicas siguen disponibles, pero e
 
 ### Publicaciones semanales del blog
 
-Las publicaciones nuevas llegan como borradores; no se publican sin aprobación. Para activar el webhook:
+El workflow `.github/workflows/weekly-blog-agent.yml` usa Claude Code con la suscripción Pro, investiga y redacta cada domingo a las 20:00 de `America/Santiago`. Guarda un borrador con sus fuentes en Supabase y lo envía a Slack. **No crea pull requests ni publica automáticamente**: solo la persona autorizada puede pulsar **Aprobar y publicar**. La opción **Pedir cambios** guarda feedback editorial para orientar borradores futuros; no reentrena el modelo.
 
-1. Despliega la migración `20261229000100_weekly_blog.sql` después de las otras dos.
-2. En Supabase, configura el secreto `BLOG_WEBHOOK_SECRET` en **Edge Functions → Secrets** con un valor aleatorio largo. No lo compartas ni lo pongas en la app web.
-3. En **Settings → API Keys**, crea una **Secret API key** dedicada al webhook. Configúrala en **Edge Functions → Secrets** como `BLOG_WEBHOOK_SUPABASE_KEY`. La función usa esa clave para guardar borradores; no uses la clave legacy `service_role`.
-4. Desde la raíz del proyecto, vincula Supabase una vez con `supabase link --project-ref <project-ref>` y despliega la función: `supabase functions deploy blog-webhook --no-verify-jwt`. La función valida el secreto `x-blog-webhook-secret`; `--no-verify-jwt` desactiva solo la verificación JWT de la plataforma, no la autenticación propia del webhook.
-5. En n8n, configura la zona horaria del workflow como `America/Santiago` y un **Schedule Trigger** para domingo a las 20:00. El flujo puede usar Claude para redactar un artículo original y luego hacer un **HTTP Request** `POST` a `https://<project-ref>.supabase.co/functions/v1/blog-webhook`, con `Content-Type: application/json` y el secreto en `x-blog-webhook-secret`. Guarda el secreto como credencial en n8n. No envíes correos, respuestas individuales ni texto abierto de los usuarios; usa temas editoriales generales.
-6. Envía un JSON con `slug`, `title`, `category`, `summary`, `action` y `sections` (2 a 8 objetos con `title` y `content`). La función valida los campos permitidos y guarda el artículo con estado `draft`. Ejemplo:
+#### Configuración necesaria
 
-   ```json
-   {
-     "slug": "controlar-el-rir-en-calistenia",
-     "title": "Usar el RIR para regular el esfuerzo",
-     "category": "Metodología",
-     "summary": "Una guía práctica para estimar repeticiones en reserva sin convertir cada serie en una prueba máxima.",
-     "action": "Prueba el método en un ejercicio conocido y registra repeticiones limpias y esfuerzo percibido.",
-     "sections": [
-       {
-         "title": "Qué estima el RIR",
-         "content": "El RIR es una estimación personal de cuántas repeticiones técnicamente válidas podrías hacer al terminar una serie."
-       },
-       {
-         "title": "Cómo empezar",
-         "content": "Usa un movimiento que conozcas, termina con margen y compara tus registros con el mismo estándar de técnica."
-       }
-     ]
-   }
-   ```
-6. Revisa los borradores en **Supabase → Table Editor → blog_articles**. Para aprobar uno, cambia `status` a `published`; la fecha se completa automáticamente. También puedes hacerlo en SQL Editor:
+1. **Slack:** crea una app en el espacio `Academia Muscle Up`, agrega el permiso de bot `chat:write`, instálala y agrégala a `#academia-muscular`. Habilita **Interactivity & Shortcuts**. Después de desplegar `slack-blog-approval`, configura como Request URL `https://<project-ref>.supabase.co/functions/v1/slack-blog-approval`. Anota el Bot User OAuth Token (`xoxb-...`), el Signing Secret, el ID del canal y tu Member ID de Slack.
+2. **Supabase:** aplica `supabase/migrations/20261229000200_blog_slack_approval.sql` después de `20261229000100_weekly_blog.sql`. En **Edge Functions → Secrets**, configura `BLOG_WEBHOOK_SECRET` (el mismo secreto compartido con GitHub), `BLOG_WEBHOOK_SUPABASE_KEY` (la Secret API key existente), `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_CHANNEL_ID` y `SLACK_APPROVER_USER_ID`.
+3. Desde la raíz del proyecto, despliega las funciones con la CLI de Supabase:
 
-   ```sql
-   select slug, title, created_at
-   from public.blog_articles
-   where status = 'draft'
-   order by created_at desc;
-
-   update public.blog_articles
-   set status = 'published'
-   where slug = 'slug-aprobado' and status = 'draft';
+   ```powershell
+   supabase functions deploy blog-pipeline --no-verify-jwt
+   supabase functions deploy blog-editorial-context --no-verify-jwt
+   supabase functions deploy slack-blog-approval --no-verify-jwt
    ```
 
-Los artículos aprobados aparecen en `/blog` y se pueden abrir por su slug. Las publicaciones existentes siguen disponibles como archivo. No se publica automáticamente: el horario genera un borrador y tú decides cuándo aprobarlo.
+   Las funciones validan el secreto de webhook o la firma HMAC de Slack; `--no-verify-jwt` solo omite la verificación JWT automática de la plataforma.
+4. **GitHub:** en **Settings → Secrets and variables → Actions**, agrega `CLAUDECODEOAUTHTOKEN`, `SUPABASEURL` (por ejemplo, `https://<project-ref>.supabase.co`) y `BLOGWEBHOOKSECRET`. Para generar el token de suscripción, ejecuta `claude setup-token`; no uses una API key ni pegues secretos en el repositorio o en el chat. El secreto `VERCEL_TOKEN` existente sigue sirviendo para despliegues del sitio.
+5. Una vez desplegados los endpoints y guardados todos los secretos, inicia **Actions → Weekly blog agent → Run workflow** para probar el flujo. Revisa el borrador y sus fuentes en Slack. Aprobar lo hace público en `/blog`; los comentarios editoriales se guardan en Supabase y se incluyen en futuras instrucciones a Claude. No introduzcas datos personales o confidenciales en el feedback.
+
+El feedback persistido sirve como contexto editorial, no como entrenamiento de los parámetros del modelo. El workflow consume el cupo de Claude Pro y está sujeto a sus límites. Los artículos aprobados conservan y muestran sus fuentes en el sitio.
 
 ---
 
