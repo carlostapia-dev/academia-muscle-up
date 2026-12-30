@@ -1,0 +1,96 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<div class="brand-nav">
+    <a class="brand-lockup" href="" aria-label="Academia Muscle Up, inicio">
+        <img class="brand-mark" src="images/academia-muscle-up-logo.png" alt="" />
+        <span class="brand-lockup-copy">
+            <strong>ACADEMIA <span>MUSCLE UP</span></strong>
+            <small>CALISTENIA · STREET WORKOUT</small>
+        </span>
+    </a>
+
+    <button class="brand-menu-toggle" type="button" aria-label="Alternar navegación"
+            aria-expanded="@(!collapseNavMenu)" @onclick="ToggleNavMenu">
+        <i class="bi @(collapseNavMenu ? "bi-list" : "bi-x-lg")"></i>
+    </button>
+
+    <div class="brand-nav-content @(collapseNavMenu ? "is-collapsed" : "")">
+        <nav class="brand-primary-links" aria-label="Navegación principal">
+            <NavLink class="brand-nav-link" href="" Match="NavLinkMatch.All" @onclick="CloseNavMenu"
+                     data-analytics-event="navigation_click" data-analytics-key="nav.home">Inicio</NavLink>
+            <NavLink class="brand-nav-link" href="rutinas" @onclick="CloseNavMenu"
+                     data-analytics-event="navigation_click" data-analytics-key="nav.rutinas">Entrenamiento</NavLink>
+            <NavLink class="brand-nav-link" href="biomecanica" @onclick="CloseNavMenu"
+                     data-analytics-event="navigation_click" data-analytics-key="nav.biomecanica">Método</NavLink>
+            <NavLink class="brand-nav-link" href="blog" @onclick="CloseNavMenu"
+                     data-analytics-event="navigation_click" data-analytics-key="nav.blog">Blog</NavLink>
+        </nav>
+
+        <div class="brand-nav-actions">
+            <div class="brand-more">
+                <button class="brand-more-toggle" type="button" aria-expanded="@(isExploreMenuOpen ? "true" : "false")"
+                        aria-controls="brand-more-menu" @onclick="ToggleExploreMenu"
+                        data-analytics-event="feature_click" data-analytics-key="feature.explore_menu">
+                    Explorar <i class="bi bi-chevron-down ms-1"></i>
+                </button>
+                <div id="brand-more-menu" class="brand-more-menu" hidden="@(!isExploreMenuOpen)">
+                    <NavLink href="ejercicios" @onclick="CloseNavMenu" data-analytics-event="feature_click" data-analytics-key="feature.exercises"><i class="bi bi-collection"></i> Biblioteca de ejercicios</NavLink>
+                    <NavLink href="plan-semanal" @onclick="CloseNavMenu" data-analytics-event="feature_click" data-analytics-key="feature.weekly_plan"><i class="bi bi-calendar-week"></i> Plan semanal</NavLink>
+                    <NavLink href="desafios" @onclick="CloseNavMenu" data-analytics-event="feature_click" data-analytics-key="feature.progressions"><i class="bi bi-trophy"></i> Desafíos y progresiones</NavLink>
+                    <NavLink href="habilidades-elite" @onclick="CloseNavMenu" data-analytics-event="feature_click" data-analytics-key="feature.skills"><i class="bi bi-stars"></i> Habilidades</NavLink>
+                    <NavLink href="movilidad" @onclick="CloseNavMenu" data-analytics-event="feature_click" data-analytics-key="feature.mobility"><i class="bi bi-universal-access"></i> Movilidad</NavLink>
+                    <NavLink href="street-lifting" @onclick="CloseNavMenu" data-analytics-event="feature_click" data-analytics-key="feature.street_lifting"><i class="bi bi-shield-shaded"></i> Street lifting</NavLink>
+                    <NavLink href="calculadora" @onclick="CloseNavMenu" data-analytics-event="feature_click" data-analytics-key="feature.assessment"><i class="bi bi-clipboard2-check"></i> Evaluación</NavLink>
+                    <NavLink href="temporizador" @onclick="CloseNavMenu" data-analytics-event="feature_click" data-analytics-key="feature.timer"><i class="bi bi-stopwatch"></i> Temporizador</NavLink>
+                    <NavLink href="nutricion-recuperacion" @onclick="CloseNavMenu" data-analytics-event="feature_click" data-analytics-key="feature.recovery"><i class="bi bi-heart-pulse"></i> Nutrición y recuperación</NavLink>
+                </div>
+            </div>
+            <NavLink class="btn btn-cali brand-cta" href="registro" @onclick="CloseNavMenu"
+                     data-analytics-event="feature_click" data-analytics-key="account.profile">
+                <i class="bi bi-person-check me-2"></i>Mi guía gratuita
+            </NavLink>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+    private bool isExploreMenuOpen;
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+        if (collapseNavMenu)
+        {
+            isExploreMenuOpen = false;
+        }
+    }
+
+    private void ToggleExploreMenu() => isExploreMenuOpen = !isExploreMenuOpen;
+
+    private void CloseNavMenu()
+    {
+        collapseNavMenu = true;
+        isExploreMenuOpen = false;
+    }
+
+    private void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        _ = InvokeAsync(() =>
+        {
+            CloseNavMenu();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
+    }
+}

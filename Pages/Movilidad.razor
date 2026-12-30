@@ -1,0 +1,234 @@
+@page "/movilidad"
+@inject CalisthenicsDataService DataService
+
+<PageTitle>Movilidad, yoga y flexibilidad | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="text-white mb-1"><i class="bi bi-compass text-info me-2"></i>Movilidad, Yoga y Flexibilidad</h2>
+            <p class="text-secondary small mb-0">Explora prácticas guiadas y una autoevaluación orientativa para complementar tu entrenamiento.</p>
+        </div>
+        <div>
+            <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50 px-3 py-2 rounded-pill small">
+                Resultado orientativo: <strong class="text-white">@MobilityStatus</strong>
+            </span>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-info py-2 small" role="note">
+    Realiza los movimientos sin dolor y sin forzar el rango. Esta autoevaluación no es un diagnóstico ni determina por sí sola si estás listo para una habilidad.
+</div>
+
+<!-- Grid de 4 Tests -->
+<div class="row g-4 mb-4">
+    @foreach (var test in mobilityTests)
+    {
+        <div class="col-lg-6">
+            <div class="cali-card h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fs-3">@test.Icon</span>
+                        <span class="badge @GetScoreBadgeClass(test.SelectedScore)">@GetScoreLabel(test.SelectedScore)</span>
+                    </div>
+
+                    <h5 class="text-white mb-1">@test.Title</h5>
+                    <div class="small text-warning fw-bold mb-2"><i class="bi bi-shield-check me-1"></i>Impacta en: @test.ImpactedSkill</div>
+                    <p class="text-secondary small mb-3">@test.Description</p>
+
+                    <!-- Cómo realizar el test -->
+                    <div class="p-3 rounded-3 mb-3" style="background: rgba(255,255,255,0.03); border: 1px solid #1e293b;">
+                        <div class="small text-info fw-bold mb-1"><i class="bi bi-check2-circle me-1"></i>Cómo testearlo:</div>
+                        <div class="small text-light">@test.TestProtocol</div>
+                    </div>
+
+                    <!-- Botones de autoevaluación -->
+                    <label class="small text-secondary fw-bold mb-2">SELECCIONA TU RESULTADO:</label>
+                    <div class="btn-group w-100 mb-3">
+                        <button class="btn btn-sm @(test.SelectedScore == 1 ? "btn-danger" : "btn-outline-secondary")"
+                                @onclick="() => test.SelectedScore = 1">
+                            Restringido
+                        </button>
+                        <button class="btn btn-sm @(test.SelectedScore == 2 ? "btn-warning" : "btn-outline-secondary")"
+                                @onclick="() => test.SelectedScore = 2">
+                            En Progreso
+                        </button>
+                        <button class="btn btn-sm @(test.SelectedScore == 3 ? "btn-success" : "btn-outline-secondary")"
+                                @onclick="() => test.SelectedScore = 3">
+                            Óptimo (Apto)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ejercicio Correctivo -->
+                <div class="p-2 rounded-2 mt-2" style="background: rgba(15, 23, 42, 0.9); border: 1px solid #1e293b;">
+                    <div class="small text-warning fw-bold"><i class="bi bi-tools me-1"></i>Ejercicio Correctivo:</div>
+                    <div class="small text-light">@test.CorrectiveExercise</div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<section class="mb-4" aria-labelledby="guided-movement-title">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <h3 id="guided-movement-title" class="text-white mb-1">Biblioteca de prácticas guiadas</h3>
+            <p class="text-secondary small mb-0">12 opciones con dosis e instrucciones para añadir a tus rutinas.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-sm btn-cali-outline" href="/ejercicios">Abrir biblioteca completa</a>
+            <a class="btn btn-sm btn-cali" href="/rutinas">Crear una rutina</a>
+        </div>
+    </div>
+
+    @foreach (var category in movementCategories)
+    {
+        <div class="mb-4">
+            <h4 class="text-info mb-3">@GetCategoryTitle(category)</h4>
+            <div class="row g-3">
+                @foreach (var exercise in GetExercisesForCategory(category))
+                {
+                    <div class="col-md-6 col-xl-4">
+                        <article class="cali-card h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fs-3" aria-hidden="true">@exercise.Icon</span>
+                                <span class="badge @GetDifficultyBadgeClass(exercise.Difficulty)">@exercise.Difficulty</span>
+                            </div>
+                            <h5 class="text-white">@exercise.Name</h5>
+                            <p class="text-secondary small">@exercise.Description</p>
+                            <p class="small text-info mb-3">
+                                <strong>Dosis sugerida:</strong> @exercise.RecommendedSets series · @exercise.RecommendedDose
+                            </p>
+                            <details>
+                                <summary class="small text-warning fw-bold">Ver instrucciones y consejos</summary>
+                                <ol class="small text-light ps-3 mt-2">
+                                    @foreach (var instruction in exercise.Instructions)
+                                    {
+                                        <li class="mb-2">@instruction</li>
+                                    }
+                                </ol>
+                                <ul class="small text-secondary ps-3 mb-0">
+                                    @foreach (var tip in exercise.Tips)
+                                    {
+                                        <li>@tip</li>
+                                    }
+                                </ul>
+                            </details>
+                        </article>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    public class MobilityTestItem
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Icon { get; set; } = "📐";
+        public string ImpactedSkill { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string TestProtocol { get; set; } = string.Empty;
+        public string CorrectiveExercise { get; set; } = string.Empty;
+        public int SelectedScore { get; set; } = 2; // 1 = Restringido, 2 = En progreso, 3 = Óptimo
+    }
+
+    private List<MobilityTestItem> mobilityTests = new()
+    {
+        new MobilityTestItem
+        {
+            Title = "1. Flexión de Hombros a 180° contra la pared",
+            Icon = "🤸‍♂️",
+            ImpactedSkill = "Pino Libre (Handstand) & HSPU",
+            Description = "Evalúa si puedes abrir los hombros en una línea vertical recta sin arquear la zona lumbar.",
+            TestProtocol = "Siéntate con espalda y glúteos pegados a la pared. Eleva brazos rectos e intenta tocar la pared con los pulgares sin despegar la zona lumbar del piso.",
+            CorrectiveExercise = "Aperturas torácicas con foam roller + estiramiento de dorsal en barra (Butcher's block).",
+            SelectedScore = 2
+        },
+        new MobilityTestItem
+        {
+            Title = "2. Test de Rodilla a Pared (Dorsiflexión de Tobillo)",
+            Icon = "🦵",
+            ImpactedSkill = "Pistol Squats & Sentadillas Profundas",
+            Description = "Mide el ángulo de flexión del tobillo necesario para no caerte hacia atrás en una sentadilla a una pierna.",
+            TestProtocol = "Coloca el pie a 10 cm de una pared. Intenta tocar la pared con la rodilla sin despegar el talón del suelo.",
+            CorrectiveExercise = "Estiramientos de sóleo y gemelo con banda en tobillo (Banded ankle mobilizations).",
+            SelectedScore = 2
+        },
+        new MobilityTestItem
+        {
+            Title = "3. Compresión Isquiotibial (Pike Stretch)",
+            Icon = "📐",
+            ImpactedSkill = "L-Sit, V-Sit & Manna",
+            Description = "Capacidad de flexionar la cadera manteniendo rodillas totalmente bloqueadas.",
+            TestProtocol = "De pie con piernas juntas, inclínate hacia adelante manteniendo rodillas bloqueadas. ¿Puedes tocar el suelo con las palmas completas?",
+            CorrectiveExercise = "Pike sentado con rodillas suaves y bisagra de cadera controlada, sin rebotes.",
+            SelectedScore = 3
+        },
+        new MobilityTestItem
+        {
+            Title = "4. Movilidad de Muñecas en Extensión (90°+)",
+            Icon = "🤲",
+            ImpactedSkill = "Full Planche, Flexiones & Fondos",
+            Description = "Comprueba si tus muñecas pueden tolerar el avance del hombro por delante del eje articular.",
+            TestProtocol = "En cuadrupedia con palmas en suelo, balancea los hombros hacia adelante 15-20 cm sin despegar la palma ni sentir dolor agudo.",
+            CorrectiveExercise = "Flexo-extensiones en cuadrupedia + círculos de muñeca y trabajo con dedos en garra.",
+            SelectedScore = 3
+        }
+    };
+
+    private readonly ExerciseCategory[] movementCategories =
+    {
+        ExerciseCategory.Movilidad,
+        ExerciseCategory.Yoga,
+        ExerciseCategory.Flexibilidad
+    };
+
+    private IEnumerable<Exercise> GetExercisesForCategory(ExerciseCategory category) =>
+        DataService.GetExercises().Where(exercise => exercise.Category == category);
+
+    private string MobilityStatus
+    {
+        get
+        {
+            var sum = mobilityTests.Sum(t => t.SelectedScore);
+            if (sum >= 11) return "Rango óptimo en estas pruebas";
+            if (sum >= 8) return "Rango en desarrollo";
+            return "Prioriza trabajo gradual";
+        }
+    }
+
+    private static string GetCategoryTitle(ExerciseCategory category) => category switch
+    {
+        ExerciseCategory.Movilidad => "Movilidad articular",
+        ExerciseCategory.Yoga => "Yoga y control corporal",
+        ExerciseCategory.Flexibilidad => "Flexibilidad",
+        _ => category.ToString()
+    };
+
+    private static string GetDifficultyBadgeClass(DifficultyLevel level) => level switch
+    {
+        DifficultyLevel.Principiante => "badge-beginner",
+        DifficultyLevel.Intermedio => "badge-intermediate",
+        DifficultyLevel.Avanzado => "badge-advanced",
+        DifficultyLevel.Elite => "badge-elite",
+        _ => "badge-intermediate"
+    };
+
+    private string GetScoreBadgeClass(int score) => score switch
+    {
+        3 => "bg-success",
+        2 => "bg-warning text-dark",
+        _ => "bg-danger"
+    };
+
+    private string GetScoreLabel(int score) => score switch
+    {
+        3 => "Óptimo",
+        2 => "En Progreso",
+        _ => "Restringido"
+    };
+}

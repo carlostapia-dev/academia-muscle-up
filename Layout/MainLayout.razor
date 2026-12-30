@@ -1,0 +1,194 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<div class="site-shell">
+    <header class="site-header">
+        <NavMenu />
+    </header>
+
+    <div class="site-announcement">
+        <div class="site-announcement-inner">
+            <span><i class="bi bi-lightning-charge-fill me-2"></i>Calistenia para tu nivel. Progreso que puedes medir.</span>
+            <span class="site-announcement-topics">RIR <b>·</b> Palancas <b>·</b> Biomecánica <b>·</b> Propiocepción</span>
+        </div>
+    </div>
+
+    <main id="main-content" class="site-main">
+        <article class="site-content">
+            @if (!RequiresAccount || hasAccountAccess)
+            {
+                @Body
+            }
+            else if (isCheckingAccess)
+            {
+                <div class="cali-card text-center" role="status" aria-live="polite">
+                    <span class="spinner-border spinner-border-sm text-info me-2" aria-hidden="true"></span>
+                    Verificando tu cuenta gratuita…
+                </div>
+            }
+            else
+            {
+                <section class="cali-card text-center py-5" aria-labelledby="account-required-title">
+                    <i class="bi bi-person-lock display-5 text-info mb-3" aria-hidden="true"></i>
+                    <h1 id="account-required-title" class="h3 text-white mb-2">Usa esta herramienta con tu cuenta gratuita</h1>
+                    <p class="text-secondary mx-auto mb-4" style="max-width: 620px;">
+                        Las lecturas y la biblioteca educativa siguen abiertas. Crea una cuenta gratis para personalizar herramientas y guardar rutinas y avances en tu propio historial.
+                    </p>
+                    @if (accessCheckFailed)
+                    {
+                        <div class="alert alert-warning mx-auto" style="max-width: 620px;" role="alert">
+                            No se pudo verificar la sesión. Inicia sesión de nuevo para continuar.
+                        </div>
+                    }
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        <NavLink class="btn btn-cali" href="@GetRegistrationUrl("register")"
+                                 data-analytics-event="feature_click" data-analytics-key="account.create">
+                            Crear cuenta gratuita
+                        </NavLink>
+                        <NavLink class="btn btn-cali-outline" href="@GetRegistrationUrl("login")"
+                                 data-analytics-event="feature_click" data-analytics-key="account.login">
+                            Ya tengo cuenta
+                        </NavLink>
+                    </div>
+                </section>
+            }
+        </article>
+    </main>
+
+    <footer class="site-footer">
+        <div class="site-footer-inner">
+            <div class="site-footer-brand">
+                <img class="site-footer-mark" src="images/academia-muscle-up-logo.png" alt="" />
+                <div>
+                    <strong>ACADEMIA MUSCLE UP</strong>
+                    <span>Calistenia · Street Workout</span>
+                </div>
+            </div>
+            <p class="site-footer-copy">Un ecosistema para comprender el movimiento, entrenar mejor y registrar tu progreso.</p>
+            <nav class="site-footer-links" aria-label="Enlaces del pie de página">
+                <NavLink href="rutinas" data-analytics-event="navigation_click" data-analytics-key="footer.rutinas">Entrenamiento</NavLink>
+                <NavLink href="biomecanica" data-analytics-event="navigation_click" data-analytics-key="footer.biomecanica">Método</NavLink>
+                <NavLink href="blog" data-analytics-event="navigation_click" data-analytics-key="footer.blog">Blog</NavLink>
+                <NavLink href="registro" data-analytics-event="navigation_click" data-analytics-key="footer.profile">Mi guía</NavLink>
+            </nav>
+            <div class="site-footer-note">Contenido educativo. Ajusta cada ejercicio a tu experiencia y condición.</div>
+        </div>
+    </footer>
+</div>
+
+@code {
+    private static readonly HashSet<string> AccountRoutes = new(StringComparer.Ordinal)
+    {
+        "rutinas",
+        "plan-semanal",
+        "desafios",
+        "habilidades-elite",
+        "street-lifting",
+        "calculadora",
+        "test",
+        "temporizador",
+        "nutricion-recuperacion"
+    };
+
+    private bool isCheckingAccess = true;
+    private bool hasAccountAccess;
+    private bool accessCheckFailed;
+
+    private bool RequiresAccount => AccountRoutes.Contains(GetCurrentPath());
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await RefreshRouteAccess();
+        }
+    }
+
+    private async Task RefreshRouteAccess()
+    {
+        if (!RequiresAccount)
+        {
+            hasAccountAccess = true;
+            isCheckingAccess = false;
+            accessCheckFailed = false;
+        }
+        else
+        {
+            isCheckingAccess = true;
+            hasAccountAccess = false;
+            accessCheckFailed = false;
+            StateHasChanged();
+            try
+            {
+                var session = await JS.InvokeAsync<SessionInfo?>("caliSupabase.getSessionInfo");
+                hasAccountAccess = session != null;
+            }
+            catch (JSException ex)
+            {
+                Console.Error.WriteLine(ex);
+                accessCheckFailed = true;
+            }
+            finally
+            {
+                isCheckingAccess = false;
+            }
+        }
+
+        await TrackPageView();
+        StateHasChanged();
+    }
+
+    private async Task TrackPageView()
+    {
+        var path = GetCurrentPath();
+        try
+        {
+            await JS.InvokeVoidAsync("caliSupabase.trackEvent", "page_view", "page.view", "/" + path);
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine("No se pudo registrar la vista de página: " + ex.Message);
+        }
+    }
+
+    private string GetCurrentPath()
+    {
+        return Navigation.ToBaseRelativePath(Navigation.Uri)
+            .Split('?', 2)[0]
+            .TrimEnd('/')
+            .ToLowerInvariant();
+    }
+
+    private string GetRegistrationUrl(string mode)
+    {
+        var path = GetCurrentPath();
+        var returnTo = Uri.EscapeDataString(path);
+        return $"registro?mode={Uri.EscapeDataString(mode)}&returnTo={returnTo}";
+    }
+
+    private void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        _ = InvokeAsync(RefreshRouteAccess);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
+    }
+
+    private sealed class SessionInfo
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("userId")]
+        public string UserId { get; set; } = "";
+
+        [System.Text.Json.Serialization.JsonPropertyName("email")]
+        public string Email { get; set; } = "";
+    }
+}

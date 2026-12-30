@@ -1,0 +1,343 @@
+@page "/nutricion-recuperacion"
+
+<PageTitle>Nutrición y recuperación | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <h2 class="text-white mb-1"><i class="bi bi-heart-pulse-fill text-danger me-2"></i>Nutrición, Suplementación & Descanso</h2>
+    <p class="text-secondary small mb-0">La fuerza en calistenia depende de tu relación peso/potencia, la regeneración del sistema nervioso y la salud de tus tendones.</p>
+</div>
+
+<!-- Tabs selector -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <button class="btn @(activeTab == NavSection.Nutricion ? "btn-cali" : "btn-cali-outline")"
+            @onclick="() => activeTab = NavSection.Nutricion">
+        <i class="bi bi-egg-fried me-1"></i> Nutrición & Peso/Potencia
+    </button>
+    <button class="btn @(activeTab == NavSection.Suplementacion ? "btn-cali" : "btn-cali-outline")"
+            @onclick="() => activeTab = NavSection.Suplementacion">
+        <i class="bi bi-capsule me-1"></i> Suplementación con Evidencia
+    </button>
+    <button class="btn @(activeTab == NavSection.Descanso ? "btn-cali" : "btn-cali-outline")"
+            @onclick="() => activeTab = NavSection.Descanso">
+        <i class="bi bi-moon-stars-fill me-1"></i> Descanso, SNC & Tendones
+    </button>
+</div>
+
+@if (activeTab == NavSection.Nutricion)
+{
+    <!-- SECCIÓN NUTRICIÓN -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="cali-card h-100">
+                <h5 class="text-white mb-2"><i class="bi bi-calculator text-warning me-2"></i>Calculadora de Macros para Calistenia</h5>
+                <p class="text-secondary small mb-3">En calistenia, cada kilogramo extra que no sea músculo funcional penaliza tus palancas en estáticos.</p>
+
+                <div class="mb-3">
+                    <label class="form-label text-light small fw-bold">Tu Peso Corporal Actual (kg):</label>
+                    <div class="input-group">
+                        <input type="number" class="form-control cali-input border-secondary" min="45" max="130" @bind="athleteWeight" @bind:event="oninput" />
+                        <span class="input-group-text bg-dark border-secondary text-secondary">kg</span>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label text-light small fw-bold">Objetivo de Composición Corporal:</label>
+                    <select class="form-select cali-select border-secondary" @bind="athleteGoal">
+                        <option value="Definicion">Definición Óptima (Mejora drástica de palanca)</option>
+                        <option value="Mantenimiento">Mantenimiento y Fuerza Pura (Estabilidad)</option>
+                        <option value="Volumen">Superávit Limpio (Ganancia muscular sin grasa)</option>
+                    </select>
+                </div>
+
+                <!-- Resultados de Macros -->
+                <div class="p-3 rounded-3" style="background: rgba(15, 23, 42, 0.9); border: 1px solid #1e293b;">
+                    <h6 class="text-white mb-3">Recomendación Diaria Estimada:</h6>
+                    <div class="row g-2 text-center">
+                        <div class="col-4">
+                            <div class="p-2 rounded-2" style="background: rgba(249, 115, 22, 0.15); border: 1px solid rgba(249, 115, 22, 0.3);">
+                                <div class="text-warning fw-extrabold fs-5">@ProteinGrams g</div>
+                                <div class="text-secondary small" style="font-size: 0.75rem;">Proteína (2g/kg)</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded-2" style="background: rgba(6, 182, 212, 0.15); border: 1px solid rgba(6, 182, 212, 0.3);">
+                                <div class="text-info fw-extrabold fs-5">@CarbsGrams g</div>
+                                <div class="text-secondary small" style="font-size: 0.75rem;">Carbohidratos</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded-2" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3);">
+                                <div class="text-success fw-extrabold fs-5">@FatsGrams g</div>
+                                <div class="text-secondary small" style="font-size: 0.75rem;">Grasas Sanas</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-center mt-3 text-secondary small">
+                        Total Calórico Diario: <strong class="text-white fs-6">@EstimatedCalories kcal</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="cali-card h-100">
+                <h5 class="text-white mb-3"><i class="bi bi-clock-history text-info me-2"></i>Timing Nutricional en Calistenia</h5>
+
+                <div class="mb-3">
+                    <h6 class="text-warning small fw-bold mb-1"><i class="bi bi-sun me-1"></i>Pre-Entrenamiento (1.5 - 2 horas antes):</h6>
+                    <p class="text-secondary small mb-0">
+                        Carbohidratos de absorción media-lenta con proteína magra (ej. avena con proteína en polvo y plátano, o arroz con pollo). El glucógeno muscular es el combustible del sistema glucolítico necesario para series intensas de estáticos.
+                    </p>
+                </div>
+
+                <div class="mb-3">
+                    <h6 class="text-info small fw-bold mb-1"><i class="bi bi-lightning-charge me-1"></i>Intra-Entrenamiento:</h6>
+                    <p class="text-secondary small mb-0">
+                        Agua con una pizca de sal marina y electrolitos (potasio, magnesio) para evitar calambres en las manos y mantener la contractilidad muscular durante sesiones de más de 60 minutos.
+                    </p>
+                </div>
+
+                <div>
+                    <h6 class="text-success small fw-bold mb-1"><i class="bi bi-check-all me-1"></i>Post-Entrenamiento (Ventana anabólica):</h6>
+                    <p class="text-secondary small mb-0">
+                        Consumir entre 25g y 40g de proteína de alta biodisponibilidad para frenar el catabolismo y aportar leucina a los mioblastos, acompañado de carbohidratos para resintetizar glucógeno.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else if (activeTab == NavSection.Suplementacion)
+{
+    <!-- SECCIÓN SUPLEMENTACIÓN -->
+    <div class="row g-4 mb-4">
+        @foreach (var sup in supplements)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="cali-card h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fs-2">@sup.Icon</span>
+                            <span class="badge @(sup.EvidenceLevel == "Grado A" ? "bg-success" : "bg-primary")">@sup.EvidenceLevel</span>
+                        </div>
+                        <h5 class="text-white mb-1">@sup.Name</h5>
+                        <p class="text-secondary small mb-2">@sup.Purpose</p>
+
+                        <div class="p-2 rounded-2 mb-2" style="background: rgba(255,255,255,0.03); border: 1px solid #1e293b;">
+                            <div class="small text-warning fw-bold"><i class="bi bi-prescription2 me-1"></i>Dosis recomendada:</div>
+                            <div class="small text-light">@sup.Dosage</div>
+                        </div>
+                        @if (!string.IsNullOrEmpty(sup.RecommendedUse))
+                        {
+                            <div class="small text-secondary mb-2">
+                                <strong class="text-info">Cómo usarlo:</strong> @sup.RecommendedUse
+                            </div>
+                        }
+                    </div>
+
+                    <div class="small text-secondary mt-2">
+                        <i class="bi bi-star-fill text-warning me-1"></i><strong>Beneficio Calisténico:</strong> @sup.CalisthenicsBenefit
+                    </div>
+                    <div class="small text-warning mt-2">
+                        <i class="bi bi-shield-exclamation me-1"></i>@sup.Precautions
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <!-- SECCIÓN DESCANSO, SNC & TENDONES -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="cali-card h-100">
+                <div class="text-warning fs-2 mb-2">🧠</div>
+                <h5 class="text-white">Fatiga del SNC en Estáticos</h5>
+                <p class="text-secondary small mb-3">
+                    Aguantar una Planche o Maltese requiere un reclutamiento del 100% de motoneuronas. El Sistema Nervioso Central tarda hasta <strong>48-72 horas</strong> en recuperarse de una sesión máxima de isométricos, mucho más que el músculo.
+                </p>
+                <div class="p-2 rounded-2 bg-dark border border-secondary text-light small">
+                    <i class="bi bi-info-circle text-info me-1"></i> Síntoma de SNC fatigado: temblores tempranos en el pino y pérdida repentina de segundos en estáticos.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="cali-card h-100">
+                <div class="text-info fs-2 mb-2">💤</div>
+                <h5 class="text-white">El Sueño Anabólico</h5>
+                <p class="text-secondary small mb-3">
+                    El 95% de la hormona del crecimiento (GH) se libera en las fases de sueño profundo (ondas lentas NREM). Dormir menos de 7 horas aumenta en un <strong>60% el riesgo de tendinopatías</strong> y reduce la síntesis proteica miofibrilar.
+                </p>
+                <div class="p-2 rounded-2 bg-dark border border-secondary text-light small">
+                    <i class="bi bi-moon-stars text-warning me-1"></i> Mantén la habitación a 18-20°C y apaga pantallas 45 minutos antes de dormir.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="cali-card h-100">
+                <div class="text-danger fs-2 mb-2">🛡️</div>
+                <h5 class="text-white">Descargas Planificadas (Deload)</h5>
+                <p class="text-secondary small mb-3">
+                    Cada 4 a 6 semanas de entrenamiento intenso de habilidades (Front Lever, Planche, OAPU), introduce <strong>7 días al 50% del volumen habitual</strong>. Esto permite que el tejido conjuntivo de muñecas y codos se remodele sin desgarrarse.
+                </p>
+                <div class="p-2 rounded-2 bg-dark border border-secondary text-light small">
+                    <i class="bi bi-shield-check text-success me-1"></i> "El atleta inteligente descarga antes de que una lesión lo obligue a frenar 6 meses".
+                </div>
+            </div>
+        </div>
+
+        <!-- Protocolo de Muñecas y Codos -->
+        <div class="col-12">
+            <div class="cali-card border-warning">
+                <h5 class="text-white mb-2"><i class="bi bi-bandaid text-warning me-2"></i>Protocolo de Prevención de Epitrocleitis y Cuidado Articular</h5>
+                <p class="text-secondary small mb-3">Los codos y las muñecas son las articulaciones más vulnerables en calistenia. Aplica esta rutina 3 veces por semana:</p>
+
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.03); border: 1px solid #1e293b;">
+                            <h6 class="text-white small fw-bold">1. Flexión/Extensión de Muñecas en Suelo</h6>
+                            <p class="text-secondary small mb-0">En cuadrupedia, mecer el peso hacia adelante con dedos hacia atrás y palmas invertidas (3 series x 15 reps suaves).</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.03); border: 1px solid #1e293b;">
+                            <h6 class="text-white small fw-bold">2. Trabajo con Goma en Dedos</h6>
+                            <p class="text-secondary small mb-0">Abrir los dedos con banda elástica para trabajar los extensores y equilibrar la enorme fuerza de agarre flexor.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.03); border: 1px solid #1e293b;">
+                            <h6 class="text-white small fw-bold">3. Curls con Brazos Rectos</h6>
+                            <p class="text-secondary small mb-0">Carga muy ligera (1-3kg) con codos bloqueados para vascularizar el tendón del bíceps distal (Zanetti curls).</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.03); border: 1px solid #1e293b;">
+                            <h6 class="text-white small fw-bold">4. Colgado Pasivo Descompresivo</h6>
+                            <p class="text-secondary small mb-0">Dead hang relajado al finalizar la sesión (2 series x 45-60s) para descomprimir discos vertebrales y hombros.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private enum NavSection { Nutricion, Suplementacion, Descanso }
+    private NavSection activeTab = NavSection.Nutricion;
+
+    // Macro calculator
+    private int athleteWeight = 72;
+    private string athleteGoal = "Mantenimiento";
+
+    private int ProteinGrams => (int)Math.Round(athleteWeight * 2.0);
+    private int FatsGrams => (int)Math.Round(athleteWeight * 0.9);
+    private int CarbsGrams => athleteGoal switch
+    {
+        "Definicion" => (int)Math.Round(athleteWeight * 2.8),
+        "Volumen" => (int)Math.Round(athleteWeight * 4.8),
+        _ => (int)Math.Round(athleteWeight * 3.8)
+    };
+
+    private int EstimatedCalories => (ProteinGrams * 4) + (CarbsGrams * 4) + (FatsGrams * 9);
+
+    public class SupplementItem
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Icon { get; set; } = string.Empty;
+        public string EvidenceLevel { get; set; } = "Grado A";
+        public string Purpose { get; set; } = string.Empty;
+        public string Dosage { get; set; } = string.Empty;
+        public string CalisthenicsBenefit { get; set; } = string.Empty;
+        public string RecommendedUse { get; set; } = string.Empty;
+        public string Precautions { get; set; } = "No sustituye una alimentación equilibrada ni el consejo médico.";
+    }
+
+    private List<SupplementItem> supplements = new()
+    {
+        new SupplementItem
+        {
+            Name = "Creatina Monohidrato",
+            Icon = "⚡",
+            EvidenceLevel = "Grado A",
+            Purpose = "Aumento de reservas de fosfocreatina celular (ATP).",
+            Dosage = "3 a 5 gramos diarios todos los días (incluso días de descanso).",
+            CalisthenicsBenefit = "Permite sostener 2-3 segundos adicionales en aguantadas isométricas máximas de Planche y Front Lever, y sumar 1-2 repeticiones en series pesadas."
+        },
+        new SupplementItem
+        {
+            Name = "Colágeno Hidrolizado + Vitamina C",
+            Icon = "🦴",
+            EvidenceLevel = "Grado A",
+            Purpose = "Estimulación de síntesis de colágeno en tendones y ligamentos.",
+            Dosage = "10 a 15 gramos de colágeno + 50mg Vit C tomados 45 min antes de entrenar estáticos.",
+            CalisthenicsBenefit = "Crucial para los tendones del bíceps distal en anillas, Maltese y Planche, que tardan hasta 10 veces más en regenerarse que las fibras musculares."
+        },
+        new SupplementItem
+        {
+            Name = "Proteína de Suero (Whey / Isolate)",
+            Icon = "🥛",
+            EvidenceLevel = "Grado A",
+            Purpose = "Aporte rápido de aminoácidos esenciales y leucina.",
+            Dosage = "25 a 35 gramos post-entrenamiento o entre comidas.",
+            CalisthenicsBenefit = "Permite alcanzar 1.6 a 2 g/kg de proteína total sin añadir calorías excesivas de grasas saturadas.",
+            RecommendedUse = "Distribuye 3 a 5 tomas proteicas durante el día; cada toma puede aportar 20 a 40 g de proteína. Úsala para completar la dieta, no como sustituto principal.",
+            Precautions = "Compara el etiquetado si tienes intolerancia a la lactosa, enfermedad renal o alergia. Consulta a un profesional si tienes una enfermedad metabólica."
+        },
+        new SupplementItem
+        {
+            Name = "Omega 3 (EPA & DHA)",
+            Icon = "🐟",
+            EvidenceLevel = "Grado A",
+            Purpose = "Modulación de citocinas proinflamatorias y salud cardiovascular.",
+            Dosage = "2 a 3 gramos diarios de aceite de pescado con alta concentración de EPA/DHA.",
+            CalisthenicsBenefit = "Reduce la inflamación en cápsulas articulares de hombros y codos sometidos a hiperextensión en Back Lever y Maltese."
+        },
+        new SupplementItem
+        {
+            Name = "Magnesio Bisglicinato + Zinc",
+            Icon = "🌙",
+            EvidenceLevel = "Grado B+",
+            Purpose = "Relajación neuromuscular y optimización de sueño profundo.",
+            Dosage = "300 a 400 mg de magnesio quelado 1 hora antes de dormir.",
+            CalisthenicsBenefit = "Puede ayudar si existe ingesta baja, calambres o mala calidad del sueño; no demuestra aumentar fuerza en atletas ya suficientes.",
+            RecommendedUse = "Empieza con 100 a 200 mg de magnesio elemental por la noche. Zinc: 10 a 15 mg/día, preferiblemente con comida.",
+            Precautions = "La deficiencia solo debe tratarse con criterios clínicos. Exceso de zinc puede afectar cobre y causar náuseas; evita dosis altas prolongadas."
+        },
+        new SupplementItem
+        {
+            Name = "Vitamina B12",
+            Icon = "🧬",
+            EvidenceLevel = "Grado A para deficiencia",
+            Purpose = "Función nerviosa, formación de glóbulos rojos y metabolismo energético.",
+            Dosage = "Solo corregir deficiencia: dosis confirmadas por análisis y profesional; patrones comunes van desde 50 a 2000 µg según el caso.",
+            CalisthenicsBenefit = "Es útil ante fatiga, dieta vegana o mala absorción; no mejora el rendimiento si ya tienes niveles adecuados.",
+            RecommendedUse = "Revisa B12 sérica o holotranscobalamina si hay síntomas. La vía oral, sublingual o inyectable se elige según la causa.",
+            Precautions = "No tomes dosis altas de forma indefinida sin indicación. Busca evaluación ante hormigueo, debilidad o anemia."
+        },
+        new SupplementItem
+        {
+            Name = "Vitamina B6",
+            Icon = "🧠",
+            EvidenceLevel = "Grado A para deficiencia",
+            Purpose = "Metabolismo de proteínas y aminoácidos, neurotransmisores y glóbulos rojos.",
+            Dosage = "Rango dietario habitual: 1.3 a 2 mg/día; la suplementación debe ser mínima y indicada.",
+            CalisthenicsBenefit = "Puede contribuir a recuperar estados deficitarios y al metabolismo de la proteína. No existe beneficio ergogénico claro con cantidades altas.",
+            RecommendedUse = "Prioriza carnes, legumbres, patatas y cereales. Suplementa solo si existe déficit o recomendación profesional.",
+            Precautions = "El uso prolongado de dosis altas puede causar neuropatía sensitiva y daño nervioso. No excedas 25 mg/día sin supervisión."
+        },
+        new SupplementItem
+        {
+            Name = "Cafeína Anhidra",
+            Icon = "☕",
+            EvidenceLevel = "Grado A",
+            Purpose = "Antagonista de receptores de adenosina, reducción del esfuerzo percibido.",
+            Dosage = "3 a 6 mg por kg de peso (ej. 200mg) 45 minutos antes del entreno.",
+            CalisthenicsBenefit = "Aumenta la tasa de disparo de unidades motoras para intentos de máximas repeticiones en Muscle-Up o dominadas con peso."
+        }
+    };
+}

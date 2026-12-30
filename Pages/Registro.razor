@@ -1,0 +1,1070 @@
+@page "/registro"
+@using System.Text.Json.Serialization
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>Tu guía personalizada | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <h2 class="text-white mb-1"><i class="bi bi-person-vcard text-success me-2"></i>Tu guía y progreso</h2>
+    <p class="text-secondary small mb-0">Cuenta gratuita para personalizar tu guía y guardar tus avances. No hay cobros ni ventas.</p>
+</div>
+
+@if (!isConfigured)
+{
+    <div class="alert alert-warning">
+        <strong>Falta conectar Supabase.</strong>
+        Configura <code>SUPABASE_URL</code> y <code>SUPABASE_ANON_KEY</code> en el entorno de Vercel y aplica la migración incluida en <code>supabase/migrations</code>.
+        Usa solo la clave pública anon/publishable, nunca la clave <code>service_role</code>.
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+@if (!string.IsNullOrWhiteSpace(infoMessage))
+{
+    <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+        <span>@infoMessage</span>
+        @if (canResendConfirmation)
+        {
+            <button class="btn btn-sm btn-outline-primary" @onclick="ResendConfirmationEmail" disabled="@isBusy">
+                Reenviar correo
+            </button>
+        }
+    </div>
+}
+
+@if (isAuthenticated)
+{
+    <div class="cali-card mb-4 border-success">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <span class="badge bg-success mb-2">Perfil conectado</span>
+                <h5 class="text-white mb-0">@sessionEmail</h5>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" @onclick="SignOut" disabled="@isBusy">Cerrar sesión</button>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-5">
+            <div class="cali-card h-100">
+                <h5 class="text-white mb-1">Tu perfil de entrenamiento</h5>
+                <p class="text-secondary small mb-3">Actualiza las cinco respuestas para ajustar tu guía.</p>
+                <EditForm Model="profile" OnValidSubmit="SaveProfile">
+                    <DataAnnotationsValidator />
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold" for="display-name">Nombre</label>
+                        <InputText id="display-name" class="form-control cali-input" maxlength="100" @bind-Value="profile.DisplayName" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold" for="situation">1. ¿Cómo describes tu situación actual?</label>
+                        <InputSelect id="situation" class="form-select cali-select" @bind-Value="profile.TrainingSituation" @bind-Value:after="UpdateExperienceLevel">
+                            <option value="">Elige una opción</option>
+                            <option value="starting">Estoy empezando o retomando</option>
+                            <option value="irregular">Entreno de forma irregular</option>
+                            <option value="plateau">Entreno seguido, pero me estanqué</option>
+                            <option value="advanced">Tengo experiencia y bases sólidas</option>
+                        </InputSelect>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold" for="training-style">2. ¿Qué te motiva más al entrenar?</label>
+                        <InputSelect id="training-style" class="form-select cali-select" @bind-Value="profile.TrainingStyle">
+                            <option value="">Elige una opción</option>
+                            <option value="skills">Desbloquear habilidades</option>
+                            <option value="technique">Entender y pulir la técnica</option>
+                            <option value="measurable">Medir fuerza y progreso</option>
+                            <option value="flexible">Tener una guía flexible</option>
+                        </InputSelect>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold" for="goal">3. ¿Qué quieres lograr primero?</label>
+                        <InputSelect id="goal" class="form-select cali-select" @bind-Value="profile.PrimaryGoal">
+                            <option value="">Elige un objetivo</option>
+                            <option value="skills">Aprender habilidades (planche, pino, lever)</option>
+                            <option value="strength">Ganar fuerza y repeticiones</option>
+                            <option value="fitness">Mejorar mi condición física</option>
+                            <option value="mobility">Mejorar movilidad y flexibilidad</option>
+                        </InputSelect>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold" for="training-barrier">4. ¿Qué suele dificultar tu avance?</label>
+                        <InputSelect id="training-barrier" class="form-select cali-select" @bind-Value="profile.TrainingBarrier">
+                            <option value="">Elige una opción</option>
+                            <option value="time">Me falta tiempo</option>
+                            <option value="plan">No sé cómo organizarme</option>
+                            <option value="technique">Me cuesta la técnica o progresión</option>
+                            <option value="consistency">Me cuesta mantener la constancia</option>
+                            <option value="equipment">Tengo poco equipo</option>
+                            <option value="recovery">Me cuesta recuperarme</option>
+                            <option value="none">Ninguna en particular</option>
+                        </InputSelect>
+                    </div>
+                    <fieldset class="mb-3">
+                        <legend class="form-label text-light small fw-bold">5. ¿Con qué disponibilidad y equipo cuentas?</legend>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label text-secondary small" for="sessions">Días por semana</label>
+                                <InputNumber id="sessions" class="form-control cali-input" min="1" max="7" @bind-Value="profile.SessionsPerWeek" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-secondary small" for="minutes-per-session">Minutos por sesión</label>
+                                <InputNumber id="minutes-per-session" class="form-control cali-input" min="15" max="180" step="5" @bind-Value="profile.MinutesPerSession" />
+                            </div>
+                        </div>
+                        <span class="form-label text-secondary small d-block">Equipo disponible</span>
+                        <div class="d-flex flex-wrap gap-3">
+                            @foreach (var item in equipmentOptions)
+                            {
+                                <label class="form-check text-secondary">
+                                    <input class="form-check-input" type="checkbox"
+                                           checked="@profile.Equipment.Contains(item.Key)"
+                                           @onchange="e => ToggleEquipment(item.Key, e)" />
+                                    @item.Label
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold" for="additional-context">Comentario opcional</label>
+                        <InputTextArea id="additional-context" class="form-control cali-input" rows="3" maxlength="500" @bind-Value="profile.AdditionalContext" />
+                        <div class="form-text text-secondary">Máximo 500 caracteres. No incluyas información médica, diagnósticos ni datos sensibles.</div>
+                    </div>
+                    <div class="form-check mb-3">
+                        <InputCheckbox id="profile-terms" class="form-check-input" @bind-Value="profile.AcceptedTerms" />
+                        <label class="form-check-label text-light small" for="profile-terms">
+                            Acepto que mi correo y respuestas se usen para crear y guardar mi guía y avance en mi cuenta.
+                        </label>
+                    </div>
+                    <div class="form-check mb-3">
+                        <InputCheckbox id="marketing-opt-in" class="form-check-input" @bind-Value="profile.MarketingOptIn" />
+                        <label class="form-check-label text-secondary small" for="marketing-opt-in">
+                            Quiero recibir por correo novedades de contenido gratuito de Academia Muscle Up. Es opcional y puedo retirarlo después.
+                        </label>
+                    </div>
+                    <div class="form-check mb-3">
+                        <InputCheckbox id="analytics-opt-in" class="form-check-input" @bind-Value="profile.AnalyticsOptIn" />
+                        <label class="form-check-label text-secondary small" for="analytics-opt-in">
+                            Opcional: permito registrar qué páginas y herramientas uso para mejorar la plataforma. No se guardan mis búsquedas, texto escrito ni contraseñas; al retirar el permiso se borran mis eventos asociados.
+                        </label>
+                    </div>
+                    <button class="btn btn-cali w-100" type="submit" disabled="@isBusy">
+                        @(isBusy ? "Guardando..." : "Guardar perfil y actualizar mi guía")
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="cali-card h-100 border-info">
+                <h5 class="text-white mb-1"><i class="bi bi-map text-info me-2"></i>Tu guía inicial</h5>
+                <p class="small text-secondary mb-3">Recomendación general calculada desde tus respuestas; ajusta la carga si tu técnica se deteriora.</p>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge-category">@GoalLabel(profile.PrimaryGoal)</span>
+                    <span class="badge @LevelBadge(profile.ExperienceLevel)">@LevelLabel(profile.ExperienceLevel)</span>
+                    <span class="badge bg-dark border border-secondary text-light">@profile.SessionsPerWeek días/semana</span>
+                </div>
+                <div class="row g-3">
+                    @foreach (var day in GetTrainingPlan())
+                    {
+                        <div class="col-md-6">
+                            <div class="cali-card-elevated h-100">
+                                <span class="small text-warning fw-bold">@day.Label</span>
+                                <h6 class="text-white mt-1">@day.Focus</h6>
+                                <p class="text-secondary small mb-0">@day.Session</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="small text-secondary mt-3">
+                    Orientación educativa, no evaluación médica. Detén cualquier ejercicio que provoque dolor y consulta a un profesional si tienes una lesión o condición de salud.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cali-card mb-4">
+        <h5 class="text-white mb-3"><i class="bi bi-graph-up-arrow text-success me-2"></i>Registrar avance</h5>
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label text-secondary small" for="progress-skill">Habilidad o ejercicio</label>
+                <InputSelect id="progress-skill" class="form-select cali-select" @bind-Value="progress.Skill">
+                    @foreach (var skill in progressSkills)
+                    {
+                        <option value="@skill">@skill</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-secondary small" for="progress-type">Medición</label>
+                <InputSelect id="progress-type" class="form-select cali-select" @bind-Value="progress.MeasurementType">
+                    <option value="repetitions">Repeticiones</option>
+                    <option value="seconds">Segundos</option>
+                    <option value="kilograms">Kilogramos</option>
+                </InputSelect>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label text-secondary small" for="progress-value">Marca</label>
+                <InputNumber id="progress-value" class="form-control cali-input" min="0.1" step="0.1" @bind-Value="progress.Value" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-secondary small" for="progress-notes">Nota opcional</label>
+                <InputText id="progress-notes" class="form-control cali-input" maxlength="500" @bind-Value="progress.Notes" />
+            </div>
+            <div class="col-12">
+                <button class="btn btn-cali-cyan" @onclick="SaveProgress" disabled="@isBusy">
+                    <i class="bi bi-plus-circle me-1"></i>Guardar marca
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="cali-card">
+        <h5 class="text-white mb-3">Historial de progreso (@progressEntries.Count)</h5>
+        @if (progressEntries.Count == 0)
+        {
+            <p class="text-secondary mb-0">Todavía no hay marcas guardadas. Registra una para comenzar tu historial.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0">
+                    <thead>
+                        <tr class="text-secondary small">
+                            <th>Fecha</th>
+                            <th>Ejercicio</th>
+                            <th>Marca</th>
+                            <th>Nota</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var entry in progressEntries)
+                        {
+                            <tr>
+                                <td>@entry.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td>@entry.Skill</td>
+                                <td class="text-warning fw-bold">@entry.Value @entry.Unit</td>
+                                <td class="text-secondary">@entry.Notes</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+else if (isConfigured)
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="cali-card border-success">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+                    <div>
+                        <h4 class="text-white mb-1">@(isRegisterMode ? "Crea tu cuenta gratuita" : "Inicia sesión")</h4>
+                        <p class="small text-secondary mb-0">Gratis y sin ventas. Tu correo habilita el acceso y el guardado privado de avances.</p>
+                    </div>
+                    <button class="btn btn-sm btn-cali-outline" @onclick="ToggleAuthMode" disabled="@isBusy">
+                        @(isRegisterMode ? "Ya tengo cuenta" : "Crear cuenta")
+                    </button>
+                </div>
+
+                <EditForm Model="authForm" OnValidSubmit="SubmitAuth">
+                    <DataAnnotationsValidator />
+                    @if (isRegisterMode)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label text-light small fw-bold" for="display-name">Nombre (opcional)</label>
+                            <InputText id="display-name" class="form-control cali-input" maxlength="100" @bind-Value="profile.DisplayName" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-light small fw-bold" for="situation">1. ¿Cómo describes tu situación actual?</label>
+                            <InputSelect id="situation" class="form-select cali-select" @bind-Value="profile.TrainingSituation" @bind-Value:after="UpdateExperienceLevel">
+                                <option value="">Elige una opción</option>
+                                <option value="starting">Estoy empezando o retomando</option>
+                                <option value="irregular">Entreno de forma irregular</option>
+                                <option value="plateau">Entreno seguido, pero me estanqué</option>
+                                <option value="advanced">Tengo experiencia y bases sólidas</option>
+                            </InputSelect>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-light small fw-bold" for="training-style">2. ¿Qué te motiva más al entrenar?</label>
+                            <InputSelect id="training-style" class="form-select cali-select" @bind-Value="profile.TrainingStyle">
+                                <option value="">Elige una opción</option>
+                                <option value="skills">Desbloquear habilidades</option>
+                                <option value="technique">Entender y pulir la técnica</option>
+                                <option value="measurable">Medir fuerza y progreso</option>
+                                <option value="flexible">Tener una guía flexible</option>
+                            </InputSelect>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-light small fw-bold" for="goal">3. ¿Qué quieres lograr primero?</label>
+                            <InputSelect id="goal" class="form-select cali-select" @bind-Value="profile.PrimaryGoal">
+                                <option value="">Elige un objetivo</option>
+                                <option value="skills">Aprender habilidades</option>
+                                <option value="strength">Ganar fuerza y repeticiones</option>
+                                <option value="fitness">Mejorar mi condición física</option>
+                                <option value="mobility">Mejorar movilidad y flexibilidad</option>
+                            </InputSelect>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-light small fw-bold" for="training-barrier">4. ¿Qué suele dificultar tu avance?</label>
+                            <InputSelect id="training-barrier" class="form-select cali-select" @bind-Value="profile.TrainingBarrier">
+                                <option value="">Elige una opción</option>
+                                <option value="time">Me falta tiempo</option>
+                                <option value="plan">No sé cómo organizarme</option>
+                                <option value="technique">Me cuesta la técnica o progresión</option>
+                                <option value="consistency">Me cuesta mantener la constancia</option>
+                                <option value="equipment">Tengo poco equipo</option>
+                                <option value="recovery">Me cuesta recuperarme</option>
+                                <option value="none">Ninguna en particular</option>
+                            </InputSelect>
+                        </div>
+                        <fieldset class="mb-3">
+                            <legend class="form-label text-light small fw-bold">5. ¿Con qué disponibilidad y equipo cuentas?</legend>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label text-secondary small" for="sessions">Días por semana</label>
+                                    <InputNumber id="sessions" class="form-control cali-input" min="1" max="7" @bind-Value="profile.SessionsPerWeek" />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label text-secondary small" for="minutes-per-session">Minutos por sesión</label>
+                                    <InputNumber id="minutes-per-session" class="form-control cali-input" min="15" max="180" step="5" @bind-Value="profile.MinutesPerSession" />
+                                </div>
+                            </div>
+                            <span class="form-label text-secondary small d-block">Equipo disponible</span>
+                            <div class="d-flex flex-wrap gap-3">
+                                @foreach (var item in equipmentOptions)
+                                {
+                                    <label class="form-check text-secondary">
+                                        <input class="form-check-input" type="checkbox"
+                                               checked="@profile.Equipment.Contains(item.Key)"
+                                               @onchange="e => ToggleEquipment(item.Key, e)" />
+                                        @item.Label
+                                    </label>
+                                }
+                            </div>
+                        </fieldset>
+                        <div class="mb-3">
+                            <label class="form-label text-light small fw-bold" for="additional-context">Comentario opcional</label>
+                            <InputTextArea id="additional-context" class="form-control cali-input" rows="3" maxlength="500" @bind-Value="profile.AdditionalContext" />
+                            <div class="form-text text-secondary">Máximo 500 caracteres. No incluyas información médica, diagnósticos ni datos sensibles.</div>
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold" for="email">Correo</label>
+                        <InputText id="email" type="email" autocomplete="email" class="form-control cali-input" @bind-Value="authForm.Email" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-light small fw-bold" for="password">Contraseña (mínimo 8 caracteres)</label>
+                        <InputText id="password" type="password" autocomplete="@(isRegisterMode ? "new-password" : "current-password")"
+                                   minlength="8" class="form-control cali-input" @bind-Value="authForm.Password" />
+                    </div>
+
+                    @if (isRegisterMode)
+                    {
+                        <div class="form-check mb-2">
+                            <InputCheckbox id="consent" class="form-check-input" @bind-Value="profile.AcceptedTerms" />
+                            <label class="form-check-label text-light small" for="consent">
+                                Acepto que mi correo y respuestas se usen para crear y guardar mi guía y avance en mi cuenta.
+                            </label>
+                        </div>
+                        <div class="form-check mb-3">
+                            <InputCheckbox id="marketing-opt-in" class="form-check-input" @bind-Value="profile.MarketingOptIn" />
+                            <label class="form-check-label text-secondary small" for="marketing-opt-in">
+                                Opcional: acepto recibir novedades de contenido gratuito por correo. Puedo retirar este consentimiento.
+                            </label>
+                        </div>
+                        <div class="form-check mb-3">
+                            <InputCheckbox id="analytics-opt-in" class="form-check-input" @bind-Value="profile.AnalyticsOptIn" />
+                            <label class="form-check-label text-secondary small" for="analytics-opt-in">
+                                Opcional: permito registrar qué páginas y herramientas uso para mejorar la plataforma. No se guardan mis búsquedas, texto escrito ni contraseñas; al retirar el permiso se borran mis eventos asociados.
+                            </label>
+                        </div>
+                    }
+                    <button class="btn btn-cali w-100" type="submit" disabled="@isBusy"
+                            data-analytics-event="feature_click" data-analytics-key="account.submit">
+                        @(isBusy ? "Procesando..." : isRegisterMode ? "Crear cuenta y generar mi guía" : "Entrar")
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="cali-card h-100">
+                <h5 class="text-white mb-2"><i class="bi bi-shield-lock text-info me-2"></i>Privacidad de tu perfil</h5>
+                <ul class="text-secondary small ps-3 mb-3">
+                    <li>La app limita perfiles, marcas y sesiones a la cuenta autenticada; la administración técnica del proyecto conserva acceso privilegiado.</li>
+                    <li>El permiso para correos promocionales es opcional y separado.</li>
+                    <li>La analítica de uso también es opcional; se excluye el texto libre.</li>
+                    <li>No incluyas diagnósticos ni información médica en comentarios o notas.</li>
+                    <li>Las respuestas se usan para personalizar la guía; no se envían automáticamente a Claude.</li>
+                    <li>La guía es educativa; no reemplaza asesoría profesional.</li>
+                </ul>
+                @if (isRegisterMode)
+                {
+                    <h6 class="text-warning">Vista previa de tu guía gratuita</h6>
+                    @foreach (var day in GetTrainingPlan())
+                    {
+                        <div class="p-2 rounded-2 mb-2" style="background:rgba(255,255,255,0.03);">
+                            <strong class="text-white small">@day.Label: @day.Focus</strong>
+                            <div class="text-secondary small">@day.Session</div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "returnTo")]
+    public string? ReturnTo { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "mode")]
+    public string? Mode { get; set; }
+
+    private bool isConfigured;
+    private bool isAuthenticated;
+    private bool isRegisterMode = true;
+    private bool isBusy;
+    private bool canResendConfirmation;
+    private string sessionEmail = "";
+    private string errorMessage = "";
+    private string infoMessage = "";
+    private string pendingConfirmationEmail = "";
+
+    private readonly AuthForm authForm = new();
+    private readonly UserProfile profile = new();
+    private readonly ProgressForm progress = new();
+    private readonly List<ProgressEntry> progressEntries = new();
+
+    private readonly (string Key, string Label)[] equipmentOptions =
+    {
+        ("bar", "Barra"),
+        ("parallel_bars", "Paralelas"),
+        ("rings", "Anillas"),
+        ("bands", "Bandas"),
+        ("none", "Sin equipo")
+    };
+
+    private readonly string[] progressSkills =
+    {
+        "Dominadas", "Flexiones", "Fondos", "Muscle-Up", "Handstand",
+        "Handstand Push-Up", "L-Sit", "V-Sit", "Front Lever",
+        "Back Lever", "Planche", "Maltese", "Dominadas con lastre"
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (string.Equals(Mode, "login", StringComparison.OrdinalIgnoreCase))
+        {
+            isRegisterMode = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            isConfigured = await JS.InvokeAsync<bool>("caliSupabase.isConfigured");
+            if (isConfigured)
+            {
+                var session = await JS.InvokeAsync<SessionInfo?>("caliSupabase.getSessionInfo");
+                if (session != null)
+                {
+                    isAuthenticated = true;
+                    sessionEmail = session.Email;
+                    await LoadAccountData();
+                    NavigateToReturnPath();
+                }
+            }
+        }
+        catch (JSException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        StateHasChanged();
+    }
+
+    private async Task SubmitAuth()
+    {
+        errorMessage = "";
+        infoMessage = "";
+        canResendConfirmation = false;
+        if (string.IsNullOrWhiteSpace(authForm.Email) || string.IsNullOrWhiteSpace(authForm.Password))
+        {
+            errorMessage = "Ingresa un correo y una contraseña.";
+            return;
+        }
+        if (authForm.Password.Length < 8)
+        {
+            errorMessage = "La contraseña debe tener al menos 8 caracteres.";
+            return;
+        }
+        if (isRegisterMode && !profile.AcceptedTerms)
+        {
+            errorMessage = "Debes aceptar el uso de tus respuestas para crear y guardar tu guía.";
+            return;
+        }
+        if (isRegisterMode)
+        {
+            UpdateExperienceLevel();
+            errorMessage = ValidateQuestionnaire();
+            if (!string.IsNullOrWhiteSpace(errorMessage))
+            {
+                return;
+            }
+        }
+
+        isBusy = true;
+        try
+        {
+            if (isRegisterMode)
+            {
+                profile.ConsentAt = DateTimeOffset.UtcNow;
+                profile.AnalyticsConsentAt = profile.AnalyticsOptIn ? DateTimeOffset.UtcNow : null;
+                var result = await JS.InvokeAsync<AuthResult>(
+                    "caliSupabase.signUp", authForm.Email.Trim(), authForm.Password, ToMetadata(), GetSafeReturnPath());
+
+                if (result.RequiresEmailConfirmation)
+                {
+                    pendingConfirmationEmail = result.Email;
+                    canResendConfirmation = true;
+                    infoMessage = $"Cuenta creada. Confirma el correo enviado a {result.Email}; después inicia sesión para abrir tu guía.";
+                }
+                else
+                {
+                    isAuthenticated = true;
+                    sessionEmail = result.Email;
+                    await JS.InvokeVoidAsync("caliSupabase.saveProfile", ToProfilePayload());
+                    await LoadAccountData();
+                    infoMessage = "Cuenta creada y guía guardada en tu perfil.";
+                    NavigateToReturnPath();
+                }
+            }
+            else
+            {
+                var session = await JS.InvokeAsync<SessionInfo>(
+                    "caliSupabase.signIn", authForm.Email.Trim(), authForm.Password);
+                isAuthenticated = true;
+                sessionEmail = session.Email;
+                await LoadAccountData();
+                infoMessage = "Sesión iniciada. Tu perfil y avance están cargados.";
+                NavigateToReturnPath();
+            }
+            authForm.Password = "";
+        }
+        catch (JSException ex)
+        {
+            isAuthenticated = false;
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task ResendConfirmationEmail()
+    {
+        errorMessage = "";
+        infoMessage = "";
+        isBusy = true;
+        try
+        {
+            await JS.InvokeVoidAsync(
+                "caliSupabase.resendSignupConfirmation",
+                pendingConfirmationEmail,
+                GetSafeReturnPath());
+            infoMessage = $"Solicitamos reenviar el correo a {pendingConfirmationEmail}. Revisa la bandeja de entrada y el correo no deseado.";
+            canResendConfirmation = true;
+        }
+        catch (JSException ex)
+        {
+            errorMessage = ex.Message;
+            canResendConfirmation = true;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task SaveProfile()
+    {
+        errorMessage = "";
+        infoMessage = "";
+        if (!profile.AcceptedTerms)
+        {
+            errorMessage = "El consentimiento de uso de perfil debe estar activo para guardar tu guía.";
+            return;
+        }
+        UpdateExperienceLevel();
+        errorMessage = ValidateQuestionnaire();
+        if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            return;
+        }
+
+        isBusy = true;
+        try
+        {
+            profile.ConsentAt ??= DateTimeOffset.UtcNow;
+            profile.AnalyticsConsentAt = profile.AnalyticsOptIn
+                ? profile.AnalyticsConsentAt ?? DateTimeOffset.UtcNow
+                : null;
+            await JS.InvokeVoidAsync("caliSupabase.saveProfile", ToProfilePayload());
+            infoMessage = "Perfil y guía actualizados.";
+        }
+        catch (JSException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task SaveProgress()
+    {
+        errorMessage = "";
+        infoMessage = "";
+        if (progress.Value <= 0)
+        {
+            errorMessage = "La marca debe ser mayor que cero.";
+            return;
+        }
+
+        isBusy = true;
+        try
+        {
+            await JS.InvokeVoidAsync("caliSupabase.addProgress", new
+            {
+                skill = progress.Skill,
+                measurementType = progress.MeasurementType,
+                value = progress.Value,
+                unit = GetUnit(progress.MeasurementType),
+                notes = progress.Notes.Trim()
+            });
+            await LoadProgress();
+            progress.Value = 1;
+            progress.Notes = "";
+            infoMessage = "Marca guardada en tu historial.";
+        }
+        catch (JSException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task SignOut()
+    {
+        errorMessage = "";
+        infoMessage = "";
+        isBusy = true;
+        try
+        {
+            await JS.InvokeVoidAsync("caliSupabase.signOut");
+            isAuthenticated = false;
+            sessionEmail = "";
+            progressEntries.Clear();
+            isRegisterMode = false;
+            infoMessage = "Sesión cerrada.";
+        }
+        catch (JSException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task LoadAccountData()
+    {
+        var saved = await JS.InvokeAsync<ProfileRecord?>("caliSupabase.loadProfile");
+        if (saved != null)
+        {
+            profile.DisplayName = saved.DisplayName;
+            profile.PrimaryGoal = saved.PrimaryGoal ?? "";
+            profile.ExperienceLevel = saved.ExperienceLevel ?? "beginner";
+            profile.TrainingSituation = !string.IsNullOrWhiteSpace(saved.TrainingSituation)
+                ? saved.TrainingSituation
+                : GetSituationForLevel(profile.ExperienceLevel);
+            profile.SessionsPerWeek = saved.SessionsPerWeek;
+            profile.Equipment = saved.Equipment is { Count: > 0 }
+                ? saved.Equipment
+                : new List<string> { "none" };
+            profile.MarketingOptIn = saved.MarketingOptIn;
+            profile.AcceptedTerms = saved.AcceptedTerms;
+            profile.ConsentAt = saved.ConsentAt;
+            profile.TrainingStyle = saved.TrainingStyle ?? "";
+            profile.TrainingBarrier = saved.TrainingBarrier ?? "";
+            profile.MinutesPerSession = saved.MinutesPerSession;
+            profile.AdditionalContext = saved.AdditionalContext ?? "";
+            profile.AnalyticsOptIn = saved.AnalyticsOptIn;
+            profile.AnalyticsConsentAt = saved.AnalyticsConsentAt;
+        }
+        await LoadProgress();
+    }
+
+    private async Task LoadProgress()
+    {
+        var rows = await JS.InvokeAsync<List<ProgressEntry>>("caliSupabase.loadProgress");
+        progressEntries.Clear();
+        progressEntries.AddRange(rows);
+    }
+
+    private object ToMetadata() => new
+    {
+        displayName = profile.DisplayName.Trim(),
+        primaryGoal = profile.PrimaryGoal,
+        experienceLevel = profile.ExperienceLevel,
+        sessionsPerWeek = profile.SessionsPerWeek,
+        equipment = profile.Equipment,
+        marketingOptIn = profile.MarketingOptIn,
+        acceptedTerms = profile.AcceptedTerms,
+        trainingSituation = profile.TrainingSituation,
+        trainingStyle = profile.TrainingStyle,
+        trainingBarrier = profile.TrainingBarrier,
+        minutesPerSession = profile.MinutesPerSession,
+        additionalContext = profile.AdditionalContext.Trim(),
+        analyticsOptIn = profile.AnalyticsOptIn,
+        generatedPlan = BuildPlanSnapshot()
+    };
+
+    private object ToProfilePayload() => new
+    {
+        displayName = profile.DisplayName.Trim(),
+        primaryGoal = profile.PrimaryGoal,
+        experienceLevel = profile.ExperienceLevel,
+        sessionsPerWeek = profile.SessionsPerWeek,
+        equipment = profile.Equipment,
+        marketingOptIn = profile.MarketingOptIn,
+        acceptedTerms = profile.AcceptedTerms,
+        consentAt = profile.ConsentAt,
+        trainingSituation = profile.TrainingSituation,
+        trainingStyle = profile.TrainingStyle,
+        trainingBarrier = profile.TrainingBarrier,
+        minutesPerSession = profile.MinutesPerSession,
+        additionalContext = profile.AdditionalContext.Trim(),
+        analyticsOptIn = profile.AnalyticsOptIn,
+        analyticsConsentAt = profile.AnalyticsConsentAt,
+        generatedPlan = BuildPlanSnapshot()
+    };
+
+    private object BuildPlanSnapshot() => new
+    {
+        version = 2,
+        goal = profile.PrimaryGoal,
+        level = profile.ExperienceLevel,
+        situation = profile.TrainingSituation,
+        trainingStyle = profile.TrainingStyle,
+        barrier = profile.TrainingBarrier,
+        sessionsPerWeek = profile.SessionsPerWeek,
+        minutesPerSession = profile.MinutesPerSession,
+        equipment = profile.Equipment,
+        days = GetTrainingPlan().Select(day => new { day.Label, day.Focus, day.Session }).ToList(),
+        generatedAt = DateTimeOffset.UtcNow
+    };
+
+    private List<TrainingDay> GetTrainingPlan()
+    {
+        var days = new List<TrainingDay>();
+        var sessions = Math.Clamp(profile.SessionsPerWeek, 1, 7);
+        for (var index = 0; index < sessions; index++)
+        {
+            var day = index + 1;
+            var focus = profile.PrimaryGoal switch
+            {
+                "strength" => day % 2 == 1 ? "Empuje y fuerza" : "Tracción y fuerza",
+                "fitness" => day % 2 == 1 ? "Full body A" : "Full body B",
+                "mobility" => day % 2 == 1 ? "Cadera, tobillos y sentadilla" : "Hombros, muñecas y control",
+                _ => day % 2 == 1 ? "Habilidad de empuje" : "Habilidad de tracción"
+            };
+            if (profile.ExperienceLevel == "beginner" && profile.PrimaryGoal == "skills")
+                focus = day % 2 == 1 ? "Fundamentos de empuje" : "Fundamentos de tracción";
+
+            var session = profile.PrimaryGoal switch
+            {
+                "strength" => "4-5 series de movimientos principales, dejando 1-3 repeticiones en reserva; termina con core.",
+                "fitness" => "3 rondas de empuje, tracción adaptable, piernas y core; prioriza técnica y descanso suficiente.",
+                "mobility" => "Flujo controlado de movilidad activa y flexibilidad, sin rebotes ni dolor; respira con calma y usa un rango cómodo.",
+                _ => "Practica la progresión actual 4-6 series cortas sin llegar al fallo y complementa con fuerza básica."
+            };
+            if (profile.ExperienceLevel == "beginner" && profile.PrimaryGoal != "mobility")
+                session = "2-3 series cómodas de flexiones inclinadas, remos adaptados, sentadillas y hollow hold. Aprende la técnica antes de subir carga.";
+            else if (profile.ExperienceLevel == "advanced")
+                session += " Mantén los intentos máximos de habilidad separados por recuperación adecuada.";
+
+            if (profile.MinutesPerSession <= 30)
+                session += $" Prioriza 2-3 ejercicios para terminar en unos {profile.MinutesPerSession} minutos.";
+            if (profile.TrainingStyle == "technique")
+                session += " Haz cada repetición con control y detente si pierdes la técnica.";
+            if (profile.TrainingBarrier == "consistency")
+                session += " En semanas difíciles, conserva una versión breve antes que abandonar la sesión.";
+            if (profile.TrainingBarrier == "time")
+                session += " Deja preparado el equipo y empieza por el movimiento principal para aprovechar el tiempo.";
+
+            days.Add(new TrainingDay { Label = $"Día {day}", Focus = focus, Session = session });
+        }
+        return days;
+    }
+
+    private string ValidateQuestionnaire()
+    {
+        if (profile.TrainingSituation is not ("starting" or "irregular" or "plateau" or "advanced")
+            || profile.TrainingStyle is not ("skills" or "technique" or "measurable" or "flexible")
+            || profile.PrimaryGoal is not ("skills" or "strength" or "fitness" or "mobility")
+            || profile.TrainingBarrier is not ("time" or "plan" or "technique" or "consistency" or "equipment" or "recovery" or "none"))
+        {
+            return "Completa las cinco preguntas para preparar tu guía.";
+        }
+        if (profile.SessionsPerWeek < 1 || profile.SessionsPerWeek > 7)
+        {
+            return "Elige entre 1 y 7 días de entrenamiento por semana.";
+        }
+        if (profile.MinutesPerSession < 15 || profile.MinutesPerSession > 180)
+        {
+            return "Elige entre 15 y 180 minutos por sesión.";
+        }
+        if (profile.AdditionalContext.Length > 500)
+        {
+            return "El comentario opcional debe tener 500 caracteres o menos.";
+        }
+        if (profile.Equipment.Count == 0)
+        {
+            return "Selecciona el equipo disponible o marca “Sin equipo”.";
+        }
+        return "";
+    }
+
+    private void UpdateExperienceLevel()
+    {
+        profile.ExperienceLevel = profile.TrainingSituation switch
+        {
+            "plateau" => "intermediate",
+            "advanced" => "advanced",
+            _ => "beginner"
+        };
+    }
+
+    private static string GetSituationForLevel(string level) => level switch
+    {
+        "intermediate" => "plateau",
+        "advanced" => "advanced",
+        _ => "starting"
+    };
+
+    private string? GetSafeReturnPath()
+    {
+        if (string.IsNullOrWhiteSpace(ReturnTo))
+        {
+            return null;
+        }
+
+        var path = ReturnTo.Trim();
+        if (path.StartsWith("/", StringComparison.Ordinal)
+            || path.StartsWith("\\", StringComparison.Ordinal)
+            || path.Contains('\\')
+            || path.Contains("://", StringComparison.Ordinal)
+            || path.Contains('\r')
+            || path.Contains('\n')
+            || Uri.TryCreate(path, UriKind.Absolute, out _))
+        {
+            return null;
+        }
+
+        path = path.TrimStart('/');
+        return string.IsNullOrWhiteSpace(path)
+            || path.Equals("registro", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : path;
+    }
+
+    private void NavigateToReturnPath()
+    {
+        var path = GetSafeReturnPath();
+        if (path != null)
+        {
+            Navigation.NavigateTo("/" + path);
+        }
+    }
+
+    private void ToggleEquipment(string key, ChangeEventArgs args)
+    {
+        if (args.Value is not bool selected) return;
+        if (key == "none" && selected)
+        {
+            profile.Equipment.Clear();
+            profile.Equipment.Add("none");
+            return;
+        }
+        if (selected)
+        {
+            profile.Equipment.Remove("none");
+            if (!profile.Equipment.Contains(key)) profile.Equipment.Add(key);
+        }
+        else
+        {
+            profile.Equipment.Remove(key);
+        }
+    }
+
+    private void ToggleAuthMode()
+    {
+        isRegisterMode = !isRegisterMode;
+        errorMessage = "";
+        infoMessage = "";
+    }
+
+    private static string GetUnit(string type) => type switch
+    {
+        "seconds" => "s",
+        "kilograms" => "kg",
+        _ => "reps"
+    };
+
+    private static string GoalLabel(string goal) => goal switch
+    {
+        "strength" => "Fuerza y repeticiones",
+        "fitness" => "Condición física",
+        "mobility" => "Movilidad y flexibilidad",
+        _ => "Habilidades"
+    };
+
+    private static string LevelLabel(string level) => level switch
+    {
+        "intermediate" => "Intermedio",
+        "advanced" => "Avanzado",
+        _ => "Principiante"
+    };
+
+    private static string LevelBadge(string level) => level switch
+    {
+        "intermediate" => "badge-intermediate",
+        "advanced" => "badge-advanced",
+        _ => "badge-beginner"
+    };
+
+    private sealed class AuthForm
+    {
+        public string Email { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+
+    private sealed class UserProfile
+    {
+        public string DisplayName { get; set; } = "";
+        public string PrimaryGoal { get; set; } = "";
+        public string ExperienceLevel { get; set; } = "beginner";
+        public string TrainingSituation { get; set; } = "";
+        public string TrainingStyle { get; set; } = "";
+        public string TrainingBarrier { get; set; } = "";
+        public int SessionsPerWeek { get; set; } = 3;
+        public int MinutesPerSession { get; set; } = 45;
+        public List<string> Equipment { get; set; } = new() { "none" };
+        public string AdditionalContext { get; set; } = "";
+        public bool MarketingOptIn { get; set; }
+        public bool AnalyticsOptIn { get; set; }
+        public bool AcceptedTerms { get; set; }
+        public DateTimeOffset? ConsentAt { get; set; }
+        public DateTimeOffset? AnalyticsConsentAt { get; set; }
+    }
+
+    private sealed class ProgressForm
+    {
+        public string Skill { get; set; } = "Dominadas";
+        public string MeasurementType { get; set; } = "repetitions";
+        public decimal Value { get; set; } = 1;
+        public string Notes { get; set; } = "";
+    }
+
+    private sealed class TrainingDay
+    {
+        public string Label { get; set; } = "";
+        public string Focus { get; set; } = "";
+        public string Session { get; set; } = "";
+    }
+
+    private sealed class SessionInfo
+    {
+        [JsonPropertyName("userId")]
+        public string UserId { get; set; } = "";
+        [JsonPropertyName("email")]
+        public string Email { get; set; } = "";
+    }
+
+    private sealed class AuthResult
+    {
+        [JsonPropertyName("requiresEmailConfirmation")]
+        public bool RequiresEmailConfirmation { get; set; }
+        [JsonPropertyName("email")]
+        public string Email { get; set; } = "";
+    }
+
+    private sealed class ProfileRecord
+    {
+        [JsonPropertyName("display_name")]
+        public string DisplayName { get; set; } = "";
+        [JsonPropertyName("primary_goal")]
+        public string? PrimaryGoal { get; set; }
+        [JsonPropertyName("experience_level")]
+        public string? ExperienceLevel { get; set; }
+        [JsonPropertyName("sessions_per_week")]
+        public int SessionsPerWeek { get; set; } = 3;
+        [JsonPropertyName("equipment")]
+        public List<string>? Equipment { get; set; }
+        [JsonPropertyName("marketing_opt_in")]
+        public bool MarketingOptIn { get; set; }
+        [JsonPropertyName("accepted_terms")]
+        public bool AcceptedTerms { get; set; }
+        [JsonPropertyName("consent_at")]
+        public DateTimeOffset? ConsentAt { get; set; }
+        [JsonPropertyName("training_situation")]
+        public string? TrainingSituation { get; set; }
+        [JsonPropertyName("training_style")]
+        public string? TrainingStyle { get; set; }
+        [JsonPropertyName("training_barrier")]
+        public string? TrainingBarrier { get; set; }
+        [JsonPropertyName("minutes_per_session")]
+        public int MinutesPerSession { get; set; } = 45;
+        [JsonPropertyName("additional_context")]
+        public string? AdditionalContext { get; set; }
+        [JsonPropertyName("analytics_opt_in")]
+        public bool AnalyticsOptIn { get; set; }
+        [JsonPropertyName("analytics_consent_at")]
+        public DateTimeOffset? AnalyticsConsentAt { get; set; }
+    }
+
+    private sealed class ProgressEntry
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+        [JsonPropertyName("skill")]
+        public string Skill { get; set; } = "";
+        [JsonPropertyName("measurement_type")]
+        public string MeasurementType { get; set; } = "";
+        [JsonPropertyName("value")]
+        public decimal Value { get; set; }
+        [JsonPropertyName("unit")]
+        public string Unit { get; set; } = "";
+        [JsonPropertyName("notes")]
+        public string Notes { get; set; } = "";
+        [JsonPropertyName("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+}

@@ -1,0 +1,561 @@
+﻿@page "/"
+@using System.Text.Json.Serialization
+@inject CalisthenicsDataService DataService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Academia Muscle Up | Calistenia</PageTitle>
+
+<section class="landing-hero mb-4">
+    <div class="landing-copy">
+        <p class="landing-eyebrow"><span></span> ACADEMIA MUSCLE UP · CALISTENIA Y MOVIMIENTO</p>
+        <h1>Construye fuerza.<br /><span>Domina el movimiento.</span></h1>
+        <p class="landing-lead">
+            Guías y herramientas para ajustar la dificultad, entender tu esfuerzo y seguir tu progreso en calistenia.
+        </p>
+        <div class="landing-method-tags" aria-label="Pilares del método">
+            <span>RIR</span>
+            <span>Palancas</span>
+            <span>Biomecánica aplicada</span>
+            <span>Propiocepción</span>
+        </div>
+        <div class="d-flex flex-wrap gap-3 mt-4">
+            <NavLink class="btn btn-cali landing-primary-cta" href="registro"
+                     data-analytics-event="feature_click" data-analytics-key="account.create">
+                <i class="bi bi-person-check me-2"></i>Crear mi guía gratuita
+            </NavLink>
+            <button class="btn btn-cali-outline landing-secondary-cta" @onclick='() => Navigation.NavigateTo("biomecanica")'
+                    data-analytics-event="feature_click" data-analytics-key="nav.biomecanica">
+                Conocer el método <i class="bi bi-arrow-up-right ms-1"></i>
+            </button>
+        </div>
+        <p class="landing-reassurance"><i class="bi bi-check-circle-fill me-2"></i>Una ruta que considera tu nivel, objetivo, equipo y días disponibles.</p>
+    </div>
+    <div class="landing-visual">
+        <img src="images/academia-muscle-up-mark.png" alt="Logotipo de Academia Muscle Up" />
+    </div>
+</section>
+
+<section class="trust-strip mb-5" aria-label="Pilares de Academia Muscle Up">
+    <div><i class="bi bi-activity"></i><span>Entrenamiento<small>progresivo</small></span></div>
+    <div><i class="bi bi-rulers"></i><span>Palancas<small>y biomecánica</small></span></div>
+    <div><i class="bi bi-bullseye"></i><span>Esfuerzo<small>RIR: repeticiones que te quedan</small></span></div>
+    <div><i class="bi bi-compass"></i><span>Control<small>y propiocepción</small></span></div>
+</section>
+
+<section class="ecosystem-intro mb-5">
+    <div class="ecosystem-heading">
+        <div>
+            <p class="section-eyebrow">UN ECOSISTEMA PARA TU ENTRENAMIENTO</p>
+            <h2>De la teoría a la barra.</h2>
+            <p>Aprende el porqué, practica con una ruta y registra lo que vas logrando. Todo conectado en un mismo lugar.</p>
+        </div>
+        <NavLink class="text-link" href="blog" data-analytics-event="navigation_click" data-analytics-key="nav.blog">
+            Explorar el blog <i class="bi bi-arrow-right ms-1"></i>
+        </NavLink>
+    </div>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <NavLink class="ecosystem-card" href="plan-semanal" data-analytics-event="feature_click" data-analytics-key="feature.weekly_plan">
+                <span class="ecosystem-card-index">01 / ENTRENA</span>
+                <span class="ecosystem-card-icon"><i class="bi bi-calendar2-check"></i></span>
+                <h3>Tu práctica, organizada</h3>
+                <p>Rutinas, ejercicios y progresiones para construir fuerza antes de perseguir la habilidad.</p>
+                <span class="ecosystem-card-link">Ver entrenamiento <i class="bi bi-arrow-up-right"></i></span>
+            </NavLink>
+        </div>
+        <div class="col-md-4">
+            <NavLink class="ecosystem-card" href="biomecanica" data-analytics-event="feature_click" data-analytics-key="nav.biomecanica">
+                <span class="ecosystem-card-index">02 / COMPRENDE</span>
+                <span class="ecosystem-card-icon"><i class="bi bi-diagram-3"></i></span>
+                <h3>Entiende cada palanca</h3>
+                <p>Relaciona técnica, torque, control escapular, propiocepción y RIR con lo que haces en la barra.</p>
+                <span class="ecosystem-card-link">Estudiar el método <i class="bi bi-arrow-up-right"></i></span>
+            </NavLink>
+        </div>
+        <div class="col-md-4">
+            <NavLink class="ecosystem-card" href="registro" data-analytics-event="feature_click" data-analytics-key="account.create">
+                <span class="ecosystem-card-index">03 / PROGRESA</span>
+                <span class="ecosystem-card-icon"><i class="bi bi-graph-up-arrow"></i></span>
+                <h3>Mide tus avances</h3>
+                <p>Obtén una guía inicial según tu perfil y guarda tus marcas para comparar tu evolución.</p>
+                <span class="ecosystem-card-link">Crear mi guía <i class="bi bi-arrow-up-right"></i></span>
+            </NavLink>
+        </div>
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(activityStorageError))
+{
+    <div class="alert alert-warning" role="status">@activityStorageError</div>
+}
+
+@if (isAuthenticated)
+{
+<!-- Meta Diaria y Progreso de Volumen -->
+<div class="row g-4 mb-4">
+    <!-- Meta Diaria -->
+    <div class="col-lg-7">
+        <div class="cali-card h-100">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="text-white mb-0"><i class="bi bi-bullseye text-warning me-2"></i>Meta Diaria Personalizada</h5>
+                    <span class="text-secondary small">Progreso personal sincronizado con tu cuenta</span>
+                </div>
+
+                <!-- Selector y entrada personalizada de meta -->
+                <div class="d-flex align-items-center gap-2">
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn @(dailyGoal == 50 ? "btn-warning" : "btn-outline-secondary")" @onclick="() => SetGoal(50)">50</button>
+                        <button class="btn @(dailyGoal == 100 ? "btn-warning" : "btn-outline-secondary")" @onclick="() => SetGoal(100)">100</button>
+                        <button class="btn @(dailyGoal == 150 ? "btn-warning" : "btn-outline-secondary")" @onclick="() => SetGoal(150)">150</button>
+                    </div>
+                    <div class="input-group input-group-sm" style="width: 125px;">
+                        <input type="number" class="form-control bg-dark border-secondary text-white text-center" 
+                               min="10" max="1000" step="10" @bind="customGoalInput" />
+                        <button class="btn btn-outline-warning" @onclick="ApplyCustomGoal" title="Guardar meta">OK</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progreso Bar -->
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-light fw-bold fs-4">
+                        @dailyReps <span class="fs-6 text-secondary fw-normal">/ @dailyGoal reps</span>
+                    </span>
+                    <span class="badge @(GoalPercentage >= 100 ? "bg-success" : "bg-warning text-dark") px-3 py-2 rounded-pill fs-6 fw-bold">
+                        @GoalPercentage%
+                    </span>
+                </div>
+                <div class="progress" style="height: 14px; background-color: #1e293b; border-radius: 10px;">
+                    <div class="progress-bar @(GoalPercentage >= 100 ? "bg-success" : "bg-warning") progress-bar-striped progress-bar-animated"
+                         role="progressbar"
+                         style="width: @Math.Min(GoalPercentage, 100)%">
+                    </div>
+                </div>
+            </div>
+
+            @if (GoalPercentage >= 100)
+            {
+                <div class="p-3 rounded-3 mb-3 text-center" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.15) 100%); border: 1px solid #10b981; box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);">
+                    <div class="d-flex justify-content-center align-items-center gap-2 text-success fw-extrabold fs-5 mb-1">
+                        <span style="font-size: 1.6rem;">🏆</span>
+                        <span>¡OBJETIVO DEL DÍA CONQUISTADO!</span>
+                        <span style="font-size: 1.6rem;">🔥</span>
+                    </div>
+                    <div class="small text-light">
+                        Has completado @dailyReps repeticiones. Tu racha aumentó a <strong>@streakDays días seguidos</strong>.
+                    </div>
+                </div>
+            }
+
+            <!-- Botones de Registro Rápido por Patrón de Movimiento -->
+            <div class="text-secondary small fw-bold mb-2">REGISTRO RÁPIDO DE SERIES:</div>
+            <div class="row g-2 mb-3">
+                <div class="col-sm-6 col-md-3">
+                    <button class="btn btn-sm btn-cali-outline w-100 py-2 d-flex flex-column align-items-center" @onclick='() => AddPatternReps("push", 10)'>
+                        <span class="fs-5">💪</span>
+                        <span class="fw-bold text-white small mt-1">+10 Push</span>
+                        <span class="text-muted" style="font-size: 0.7rem;">Flexiones/Fondos</span>
+                    </button>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <button class="btn btn-sm btn-cali-outline w-100 py-2 d-flex flex-column align-items-center" @onclick='() => AddPatternReps("pull", 5)'>
+                        <span class="fs-5">🧗</span>
+                        <span class="fw-bold text-white small mt-1">+5 Pull</span>
+                        <span class="text-muted" style="font-size: 0.7rem;">Dominadas</span>
+                    </button>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <button class="btn btn-sm btn-cali-outline w-100 py-2 d-flex flex-column align-items-center" @onclick='() => AddPatternReps("legs", 15)'>
+                        <span class="fs-5">🦵</span>
+                        <span class="fw-bold text-white small mt-1">+15 Legs</span>
+                        <span class="text-muted" style="font-size: 0.7rem;">Sentadillas</span>
+                    </button>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <button class="btn btn-sm btn-cali-outline w-100 py-2 d-flex flex-column align-items-center" @onclick='() => AddPatternReps("core", 15)'>
+                        <span class="fs-5">🍌</span>
+                        <span class="fw-bold text-white small mt-1">+15 Core</span>
+                        <span class="text-muted" style="font-size: 0.7rem;">Plancha/Hollow</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top border-secondary">
+                <span class="text-muted small"><i class="bi bi-clock-history me-1"></i>Tiempo de sesión: <strong class="text-light">@workoutMinutes min</strong></span>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-sm btn-outline-primary" @onclick="() => AddMinutes(10)">+10 min</button>
+                    <button class="btn btn-sm btn-outline-danger" aria-label="Reiniciar marcas del día"
+                            @onclick="ResetProgress" title="Reiniciar marcas del día">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Distribución de Repeticiones por Músculo / Patrón -->
+    <div class="col-lg-5">
+        <div class="cali-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <h5 class="text-white mb-3"><i class="bi bi-pie-chart text-info me-2"></i>Distribución de Volumen</h5>
+
+                <!-- Push -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-light"><i class="bi bi-arrow-up-right-circle text-warning me-1"></i> Empuje (Push):</span>
+                        <span class="text-warning fw-bold">@pushReps reps</span>
+                    </div>
+                    <div class="progress" style="height: 8px; background-color: #1e293b;">
+                        <div class="progress-bar bg-warning" style="width: @GetPatternPercentage(pushReps)%"></div>
+                    </div>
+                </div>
+
+                <!-- Pull -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-light"><i class="bi bi-arrow-down-left-circle text-info me-1"></i> Tracción (Pull):</span>
+                        <span class="text-info fw-bold">@pullReps reps</span>
+                    </div>
+                    <div class="progress" style="height: 8px; background-color: #1e293b;">
+                        <div class="progress-bar bg-info" style="width: @GetPatternPercentage(pullReps)%"></div>
+                    </div>
+                </div>
+
+                <!-- Legs -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-light"><i class="bi bi-chevron-double-down text-success me-1"></i> Piernas (Legs):</span>
+                        <span class="text-success fw-bold">@legsReps reps</span>
+                    </div>
+                    <div class="progress" style="height: 8px; background-color: #1e293b;">
+                        <div class="progress-bar bg-success" style="width: @GetPatternPercentage(legsReps)%"></div>
+                    </div>
+                </div>
+
+                <!-- Core -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-light"><i class="bi bi-shield text-danger me-1"></i> Core & Abdomen:</span>
+                        <span class="text-danger fw-bold">@coreReps reps</span>
+                    </div>
+                    <div class="progress" style="height: 8px; background-color: #1e293b;">
+                        <div class="progress-bar bg-danger" style="width: @GetPatternPercentage(coreReps)%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-3 rounded-3 mt-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid #1e293b;">
+                <div class="small text-secondary">
+                    <i class="bi bi-lightbulb-fill text-warning me-1"></i>
+                    <strong>Balance Calisténico:</strong> Intenta mantener una proporción equilibrada entre Empuje y Tracción para preservar la postura y prevenir sobrecargas en los hombros.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+}
+else
+{
+    <section class="cali-card mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="h5 text-white mb-1">Guarda tus avances en tu cuenta gratuita</h2>
+            <p class="text-secondary small mb-0">El registro diario y las herramientas personales se habilitan con una cuenta. Las lecturas siguen abiertas.</p>
+        </div>
+        <NavLink class="btn btn-cali" href="registro"
+                 data-analytics-event="feature_click" data-analytics-key="account.create">
+            Crear cuenta gratis
+        </NavLink>
+    </section>
+}
+
+<!-- Rutinas Recomendadas -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="text-white mb-0">Rutinas Recomendadas</h3>
+        <p class="text-secondary small mb-0">Selecciona un programa para comenzar tu sesión de entrenamiento</p>
+    </div>
+    <NavLink class="btn btn-sm btn-cali-outline" href="rutinas">Ver todas</NavLink>
+</div>
+
+<div class="row g-3 mb-5">
+    @foreach (var routine in featuredRoutines)
+    {
+        <div class="col-md-6 col-lg-4">
+            <div class="cali-card h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <span class="badge @GetBadgeClass(routine.Level)">@routine.Level</span>
+                        <span class="small text-secondary"><i class="bi bi-stopwatch me-1"></i>@routine.EstimatedDuration</span>
+                    </div>
+                    <h5 class="text-white mb-2">@routine.Title</h5>
+                    <p class="text-secondary small mb-3">@routine.Subtitle</p>
+                    <div class="small text-muted mb-3">
+                        <i class="bi bi-list-task me-1"></i> @routine.Exercises.Count ejercicios incluidos
+                    </div>
+                </div>
+                <button class="btn btn-sm btn-cali w-100" @onclick='() => Navigation.NavigateTo("rutinas")'>
+                    Ver Rutina Completa
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Pilares de la Calistenia -->
+<div class="mb-4">
+    <h3 class="text-white mb-3">Reglas de Oro del Calisténico</h3>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="cali-card-elevated h-100">
+                <div class="text-warning fs-3 mb-2">🛡️</div>
+                <h6 class="text-white">Rango Completo (ROM)</h6>
+                <p class="small text-secondary mb-0">
+                    Extensión completa de brazos y barbilla sobre la barra. Más repeticiones con mala forma no generan fuerza real, solo hábitos lesivos.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="cali-card-elevated h-100">
+                <div class="text-info fs-3 mb-2">📐</div>
+                <h6 class="text-white">Control Escapular</h6>
+                <p class="small text-secondary mb-0">
+                    La depresión y protracción escapular protegen tus hombros y son la clave motora para sostener la Plancha y el Front Lever.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="cali-card-elevated h-100">
+                <div class="text-success fs-3 mb-2">⏳</div>
+                <h6 class="text-white">Adaptación de Tendones</h6>
+                <p class="small text-secondary mb-0">
+                    Los músculos se adaptan en semanas; los tendones en meses. Respeta los días de descanso y calienta muñecas y hombros rigurosamente.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<section class="editorial-cta mb-4">
+    <div>
+        <p class="section-eyebrow">BITÁCORA DE ENTRENAMIENTO</p>
+        <h2>Aprende algo que puedas aplicar en tu próxima sesión.</h2>
+        <p>Lecturas claras sobre RIR, mecánica de las habilidades, control corporal, fuerza y recuperación.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <NavLink class="btn btn-cali" href="blog" data-analytics-event="navigation_click" data-analytics-key="nav.blog">Leer el blog <i class="bi bi-arrow-right ms-1"></i></NavLink>
+        <NavLink class="btn btn-cali-outline" href="biomecanica" data-analytics-event="feature_click" data-analytics-key="nav.biomecanica">Explorar biomecánica</NavLink>
+    </div>
+</section>
+
+@code {
+    private bool isAuthenticated;
+    private string activityStorageError = "";
+    private int dailyGoal = 100;
+    private int customGoalInput = 100;
+    private int dailyReps = 0;
+    private int workoutMinutes = 20;
+    private int streakDays = 1;
+    private string lastCompletedDate = "";
+
+    private int pushReps = 0;
+    private int pullReps = 0;
+    private int legsReps = 0;
+    private int coreReps = 0;
+
+    private List<WorkoutRoutine> featuredRoutines = new();
+
+    private int GoalPercentage => dailyGoal > 0 ? (int)Math.Round((double)dailyReps / dailyGoal * 100) : 0;
+
+    protected override void OnInitialized()
+    {
+        featuredRoutines = DataService.GetRoutines().Take(3).ToList();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                var session = await JS.InvokeAsync<SessionInfo?>("caliSupabase.getSessionInfo");
+                isAuthenticated = session != null;
+                if (isAuthenticated)
+                {
+                    await LoadFromStorage();
+                }
+            }
+            catch (JSException ex)
+            {
+                Console.Error.WriteLine(ex);
+                activityStorageError = "No se pudo verificar tu cuenta. Inicia sesión para ver tus avances.";
+            }
+            StateHasChanged();
+        }
+    }
+
+    private async Task AddPatternReps(string pattern, int count)
+    {
+        switch (pattern.ToLowerInvariant())
+        {
+            case "push": pushReps += count; break;
+            case "pull": pullReps += count; break;
+            case "legs": legsReps += count; break;
+            case "core": coreReps += count; break;
+        }
+
+        dailyReps = pushReps + pullReps + legsReps + coreReps;
+
+        if (GoalPercentage >= 100)
+        {
+            var today = DateTime.Now.ToString("yyyy-MM-dd");
+            if (lastCompletedDate != today)
+            {
+                var yesterday = DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd");
+                if (lastCompletedDate == yesterday)
+                {
+                    streakDays++;
+                }
+                else if (streakDays == 0)
+                {
+                    streakDays = 1;
+                }
+                lastCompletedDate = today;
+            }
+        }
+
+        await SaveToStorage();
+    }
+
+    private async Task SetGoal(int goal)
+    {
+        dailyGoal = goal;
+        customGoalInput = goal;
+        await SaveToStorage();
+    }
+
+    private async Task ApplyCustomGoal()
+    {
+        if (customGoalInput is >= 10 and <= 1000)
+        {
+            dailyGoal = customGoalInput;
+            await SaveToStorage();
+        }
+        else
+        {
+            activityStorageError = "Elige una meta diaria entre 10 y 1.000 repeticiones.";
+        }
+    }
+
+    private async Task AddMinutes(int minutes)
+    {
+        workoutMinutes += minutes;
+        await SaveToStorage();
+    }
+
+    private async Task ResetProgress()
+    {
+        dailyReps = 0;
+        pushReps = 0;
+        pullReps = 0;
+        legsReps = 0;
+        coreReps = 0;
+        workoutMinutes = 0;
+        await SaveToStorage();
+    }
+
+    private int GetPatternPercentage(int reps)
+    {
+        if (dailyReps == 0) return 0;
+        return (int)Math.Round((double)reps / dailyReps * 100);
+    }
+
+    private async Task SaveToStorage()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("caliSupabase.saveAppState", "home_activity", new
+            {
+                dailyGoal,
+                pushReps,
+                pullReps,
+                legsReps,
+                coreReps,
+                workoutMinutes,
+                streakDays,
+                lastCompletedDate
+            });
+            activityStorageError = "";
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            activityStorageError = "No se pudo sincronizar este avance con tu cuenta. " + ex.Message;
+        }
+    }
+
+    private async Task LoadFromStorage()
+    {
+        try
+        {
+            var saved = await JS.InvokeAsync<HomeActivityState?>("caliSupabase.loadAppState", "home_activity");
+            if (saved == null)
+            {
+                return;
+            }
+            dailyGoal = Math.Clamp(saved.DailyGoal, 10, 1000);
+            customGoalInput = dailyGoal;
+            pushReps = Math.Max(0, saved.PushReps);
+            pullReps = Math.Max(0, saved.PullReps);
+            legsReps = Math.Max(0, saved.LegsReps);
+            coreReps = Math.Max(0, saved.CoreReps);
+            workoutMinutes = Math.Max(0, saved.WorkoutMinutes);
+            streakDays = Math.Max(1, saved.StreakDays);
+            lastCompletedDate = saved.LastCompletedDate ?? "";
+            dailyReps = pushReps + pullReps + legsReps + coreReps;
+            activityStorageError = "";
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            activityStorageError = "No se pudieron cargar tus avances desde la cuenta. " + ex.Message;
+        }
+    }
+
+    private sealed class HomeActivityState
+    {
+        [JsonPropertyName("dailyGoal")]
+        public int DailyGoal { get; set; } = 100;
+        [JsonPropertyName("pushReps")]
+        public int PushReps { get; set; }
+        [JsonPropertyName("pullReps")]
+        public int PullReps { get; set; }
+        [JsonPropertyName("legsReps")]
+        public int LegsReps { get; set; }
+        [JsonPropertyName("coreReps")]
+        public int CoreReps { get; set; }
+        [JsonPropertyName("workoutMinutes")]
+        public int WorkoutMinutes { get; set; }
+        [JsonPropertyName("streakDays")]
+        public int StreakDays { get; set; } = 1;
+        [JsonPropertyName("lastCompletedDate")]
+        public string? LastCompletedDate { get; set; }
+    }
+
+    private sealed class SessionInfo
+    {
+        [JsonPropertyName("userId")]
+        public string UserId { get; set; } = "";
+    }
+
+    private string GetBadgeClass(DifficultyLevel level) => level switch
+    {
+        DifficultyLevel.Principiante => "badge-beginner",
+        DifficultyLevel.Intermedio => "badge-intermediate",
+        DifficultyLevel.Avanzado => "badge-advanced",
+        DifficultyLevel.Elite => "badge-elite",
+        _ => "badge-intermediate"
+    };
+}

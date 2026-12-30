@@ -1,0 +1,4 @@
+window.caliSupabaseConfig = {
+    url: "",
+    anonKey: ""
+};

@@ -1,0 +1,270 @@
+@page "/blog"
+@page "/blog/{ArticleIndex:int}"
+@page "/blog/{ArticleSlug}"
+
+<PageTitle>Blog de Calistenia | Academia Muscle Up</PageTitle>
+
+@if (!string.IsNullOrWhiteSpace(blogLoadError))
+{
+    <div class="alert alert-warning" role="status">@blogLoadError</div>
+}
+
+<header class="editorial-header mb-4">
+    <div>
+        <p class="section-eyebrow">BITÁCORA DE ACADEMIA MUSCLE UP</p>
+        <h1>Aprende a entrenar<br /><span>lo que practicas.</span></h1>
+        <p>Una bitácora original sobre entrenamiento con método y las decisiones que ayudan a progresar en calistenia.</p>
+    </div>
+    <span class="editorial-week-badge"><i class="bi bi-journal-text me-2"></i>@articles.Count lecturas prácticas</span>
+</header>
+
+@{
+    var article = CurrentArticle;
+}
+
+@if (article is null)
+{
+    <div class="alert alert-warning" role="alert">
+        No encontramos ese artículo.
+        <NavLink href="/blog" class="alert-link">Volver a la bitácora</NavLink>
+    </div>
+}
+else
+{
+    @if (ArticleIndex.HasValue || !string.IsNullOrWhiteSpace(ArticleSlug))
+    {
+        <NavLink href="/blog" class="btn btn-cali-outline mb-3">
+            <i class="bi bi-arrow-left me-2"></i>Volver a la bitácora
+        </NavLink>
+    }
+
+    <article class="cali-card editorial-feature mb-4">
+        <div class="row g-4 align-items-start">
+            <div class="col-lg-8">
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <span class="badge-category">@article.Category</span>
+                    <span class="small text-secondary">Lectura aproximada: @article.ReadTime</span>
+                </div>
+                <h1 class="h2 text-white mb-3">@article.Title</h1>
+                <p class="lead text-light fs-6">@article.Summary</p>
+                @foreach (var blogSection in article.Sections)
+                {
+                    <h5 class="text-warning mt-4 mb-2">@blogSection.Title</h5>
+                    <p class="text-secondary">@blogSection.Content</p>
+                }
+            </div>
+            <div class="col-lg-4">
+                <div class="cali-card-elevated editorial-feature-side">
+                    <div class="editorial-feature-icon">@article.Icon</div>
+                    <h6 class="text-white mb-2">Clave práctica</h6>
+                    <p class="text-light small">@article.Action</p>
+                </div>
+            </div>
+        </div>
+    </article>
+
+    @if (!ArticleIndex.HasValue && string.IsNullOrWhiteSpace(ArticleSlug))
+    {
+        <h5 class="text-white mb-3">Bitácora de entrenamiento</h5>
+        <div class="row g-3">
+            @for (var index = 0; index < articles.Count; index++)
+            {
+                var item = articles[index];
+                var isCurrent = item == article;
+                <div class="col-md-6 col-lg-4">
+                    <NavLink class="@GetArticleCardClass(isCurrent)"
+                             href="@GetArticleUrl(index, item)"
+                             data-analytics-event="feature_click" data-analytics-key="feature.article.open">
+                        <span class="d-flex justify-content-between mb-2">
+                            <span class="fs-4">@item.Icon</span>
+                            @if (isCurrent)
+                            {
+                                <span class="badge bg-warning text-dark">Destacado</span>
+                            }
+                        </span>
+                        <span class="h6 d-block text-white">@item.Title</span>
+                        <span class="text-secondary small d-block mb-2">@item.Summary</span>
+                        <span class="text-muted small d-block mb-2">@item.Category · @item.ReadTime de lectura</span>
+                        <span class="text-warning small fw-bold">Leer artículo <i class="bi bi-arrow-up-right ms-1"></i></span>
+                    </NavLink>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    [Inject]
+    private Microsoft.JSInterop.IJSRuntime JS { get; set; } = default!;
+
+    [Parameter]
+    public int? ArticleIndex { get; set; }
+
+    [Parameter]
+    public string? ArticleSlug { get; set; }
+
+    private string blogLoadError = "";
+    private readonly List<BlogArticle> publishedArticles = new();
+
+    private BlogArticle? CurrentArticle
+    {
+        get
+        {
+            if (ArticleIndex.HasValue)
+            {
+                var index = ArticleIndex.Value;
+                return index >= 0 && index < articles.Count ? articles[index] : null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(ArticleSlug))
+            {
+                return publishedArticles.FirstOrDefault(article => article.Slug == ArticleSlug);
+            }
+
+            return publishedArticles.FirstOrDefault() ?? articles[GetWeekIndex()];
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var newArticles = await JS.InvokeAsync<List<BlogArticle>>("caliSupabase.loadPublishedBlogArticles");
+            publishedArticles.AddRange(newArticles);
+            articles.AddRange(newArticles);
+        }
+        catch (Microsoft.JSInterop.JSException)
+        {
+            blogLoadError = "No se pudieron cargar las publicaciones nuevas. Puedes seguir leyendo los artículos disponibles.";
+        }
+    }
+
+    private static string GetArticleUrl(int index, BlogArticle article) =>
+        string.IsNullOrWhiteSpace(article.Slug) ? $"/blog/{index}" : $"/blog/{article.Slug}";
+
+    private static string GetArticleCardClass(bool isCurrent) =>
+        $"cali-card-elevated editorial-article-card h-100 w-100{(isCurrent ? " border-warning" : "")}";
+
+    private readonly List<BlogArticle> articles = new()
+    {
+        Article("🧭", "De seguir una rutina a construir un método propio", "Bitácora", "5 min",
+            "La experiencia de entrenar siguiendo la rutina de un campeón mundial puede inspirar y enseñar disciplina. El reto es aprender de esa referencia sin asumir que una rutina ajena sirve igual para todos.",
+            "Elige una meta para tu bloque, registra la variante y el esfuerzo, y adapta el trabajo a lo que puedes ejecutar con control.",
+            ("Inspiración, no calco", "Una rutina puede motivar y enseñar disciplina. El volumen, la dificultad y la frecuencia necesitan ajustarse a cada persona."),
+            ("Mide tu punto de partida", "Anota qué variante haces, cuántas repeticiones o segundos de calidad consigues y cómo se siente el esfuerzo."),
+            ("Construye con evidencia propia", "Compara tus sesiones y cambia una variable a la vez para entender qué te ayuda a progresar.")),
+        Article("🎯", "RIR: aprender a medir el esfuerzo", "Metodología", "5 min",
+            "El RIR estima cuántas repeticiones técnicamente válidas quedaban al terminar una serie. Usarlo con honestidad ayuda a distinguir una sesión productiva de una en la que solo se acumula fatiga.",
+            "En tu próxima sesión, registra repeticiones y RIR estimado en un ejercicio conocido; termina la serie cuando se degrade tu forma.",
+            ("Una estimación útil", "RIR 3 significa que calculas que podrías hacer tres repeticiones limpias más. No es una medición exacta, sino una referencia para comparar tu propio trabajo."),
+            ("Practica con movimientos conocidos", "Flexiones, remos y dominadas adaptadas permiten contrastar la estimación sin llevar cada serie al límite."),
+            ("No lo fuerces en isométricos", "En planche o front lever registra tiempo de calidad y posición; el RIR de repeticiones no describe directamente una retención.")),
+        Article("📐", "Palancas: una forma de ajustar la dificultad", "Método", "5 min",
+            "Al practicar habilidades, cambiar la posición del cuerpo puede modificar mucho la exigencia. Aprender a elegir una palanca apropiada permite entrenar el patrón sin perseguir una variante que todavía no puedes controlar.",
+            "Escoge una variante que te permita mantener la forma durante intentos breves y registra exactamente cuál usaste.",
+            ("Una variable por vez", "Puedes acercar o alejar las rodillas, cambiar la apertura de piernas o modificar el apoyo. Evita cambiar todo junto si quieres saber qué hizo más difícil el intento."),
+            ("La forma manda", "Si la posición se pierde enseguida, vuelve a una variante más manejable antes de sumar segundos."),
+            ("Compara contigo", "Las progresiones son referencias, no una escala idéntica para todos. Usa tu propio registro para decidir el siguiente paso.")),
+        Article("📝", "Qué anoto después de entrenar", "Bitácora", "4 min",
+            "Una bitácora sencilla ayuda a ver tendencias que se pierden cuando solo recordamos el mejor intento. No hace falta registrar cada detalle: unas pocas señales consistentes bastan para tomar mejores decisiones.",
+            "Al final de la sesión, apunta objetivo, variante, series, repeticiones o tiempo útil y una observación técnica.",
+            ("Registra lo comparable", "Mantén el mismo criterio al contar repeticiones y segundos. Así podrás distinguir una mejora real de un cambio en la forma de medir."),
+            ("Añade una nota breve", "Escribe qué salió bien y qué quieres observar la próxima vez; evita convertir el registro en una evaluación personal."),
+            ("Decide el siguiente paso", "Usa los datos para mantener, simplificar o progresar una variable en la próxima sesión.")),
+        Article("🦅", "Practicar una habilidad sin apurar la progresión", "Habilidades", "5 min",
+            "Planche, front lever y handstand suelen avanzar con etapas intermedias. Elegir una variante entrenable permite repetir intentos de calidad y aprender qué parte del movimiento todavía requiere atención.",
+            "Define una posición objetivo para la sesión y detén cada intento cuando ya no puedas sostenerla con control.",
+            ("La variante correcta hoy", "No tiene que ser la más difícil que logres una vez; conviene que puedas repetirla con una forma parecida."),
+            ("Calidad antes que récord", "Anota segundos útiles, no el tiempo total de una posición que se fue desarmando."),
+            ("Revisa antes de avanzar", "Cambia a una palanca más exigente cuando puedas repetir la actual de manera consistente, no por una fecha arbitraria.")),
+        Article("🔁", "Cuando una sesión no sale como esperabas", "Ajustes", "4 min",
+            "Un día flojo no invalida todo el plan. Observar qué cambió y ajustar la sesión puede ayudar a sostener el hábito sin convertir cada entrenamiento en una prueba máxima.",
+            "Si el rendimiento cae, conserva el objetivo técnico y reduce una variable de carga: repeticiones, series o dificultad.",
+            ("Observa el contexto", "Anota si cambió el descanso, el horario o la energía, sin asumir que una sola sesión define tu progreso."),
+            ("Ajusta sin improvisar todo", "Haz un cambio pequeño y mantén el resto de la sesión familiar para poder evaluar cómo respondes."),
+            ("Vuelve a revisar", "En la siguiente práctica, compara la calidad y decide si retomas el plan o mantienes el ajuste.")),
+        Article("💪", "Dominadas: construir repeticiones que puedas repetir", "Fuerza", "5 min",
+            "Mejorar las dominadas no es solo perseguir un número alto. La repetición que cuenta debe seguir un estándar que puedas reconocer y mantener de una sesión a otra.",
+            "Elige un rango de repeticiones que puedas completar sin perder el control y deja anotado tu criterio de repetición limpia.",
+            ("Define tu estándar", "Acuerda contigo mismo el rango y la posición desde la que comienza cada repetición antes de comparar marcas."),
+            ("Usa variantes útiles", "Si todavía no puedes acumular repeticiones consistentes, ajusta la asistencia o el volumen en vez de forzar el máximo."),
+            ("El lastre no es el primer paso", "Primero establece una base de repeticiones sólidas y una progresión que puedas recuperar entre sesiones.")),
+        Article("🤸", "Handstand: practicar, observar y corregir", "Control corporal", "5 min",
+            "El equilibrio mejora con intentos intencionales y observación. En vez de alargar cada práctica, conviene identificar qué señal quieres atender y repetirla en un entorno seguro.",
+            "Practica cerca de una pared despejada, con una salida que controles y descansos suficientes para mantener la atención.",
+            ("Una señal por intento", "Observa la presión de las manos, la posición de hombros o la línea del cuerpo; no intentes corregir todo al mismo tiempo."),
+            ("La salida es parte de la práctica", "Antes de despegar, deja espacio alrededor y decide cómo volverás al suelo de forma controlada."),
+            ("Registra el aprendizaje", "Anota qué ajuste funcionó para repetirlo en la siguiente sesión, no solo cuánto duró el intento.")),
+        Article("🗓️", "Organizar la semana según tu disponibilidad real", "Planificación", "5 min",
+            "Un plan útil tiene que caber en la semana de quien lo sigue. Empezar por los días disponibles y los objetivos principales facilita mantener una práctica constante.",
+            "Define primero los días que realmente tienes, luego reparte los objetivos y deja margen para recuperar o mover una sesión.",
+            ("Prioriza", "Escoge una o dos habilidades importantes y acompáñalas con trabajo de fuerza que puedas sostener."),
+            ("Evita llenar cada espacio", "Más sesiones no garantizan mejor progreso si no puedes mantener la calidad y descansar entre prácticas."),
+            ("Revisa cada bloque", "Al final de la semana, conserva lo que funcionó y ajusta el plan según el tiempo y la respuesta que observaste.")),
+        Article("⚖️", "Entrenar fuerza sin convertir cada serie en un máximo", "Esfuerzo", "4 min",
+            "Un entrenamiento no necesita terminar con una marca récord en cada ejercicio. Regular el esfuerzo deja espacio para repetir buenas sesiones y evaluar el progreso con calma.",
+            "Prueba dejar algunas repeticiones en reserva en tus series de trabajo y registra si eso mejora la consistencia de la semana.",
+            ("Distingue práctica de prueba", "Un día de entrenamiento busca acumular trabajo de calidad; una prueba máxima responde una pregunta concreta y no hace falta repetirla a diario."),
+            ("Usa una referencia estable", "Compara repeticiones, variante y rango de movimiento similares para que el resultado tenga sentido."),
+            ("Evalúa el bloque completo", "Mira varias sesiones antes de decidir si el plan necesita más dificultad o simplemente más tiempo.")),
+        Article("🏋️", "De las repeticiones al lastre: progresar con calma", "Street lifting", "5 min",
+            "El lastre es una herramienta para aumentar la exigencia, no un atajo para saltarse los fundamentos. Antes de añadir peso conviene tener una técnica repetible y un plan para registrar la carga.",
+            "Cuando tus repeticiones sean consistentes, prueba un incremento pequeño y registra carga, repeticiones y calidad de movimiento.",
+            ("Mantén el estándar", "Usa el mismo rango y control que empleas en tus repeticiones sin peso."),
+            ("Progresión gradual", "No aumentes carga y volumen a la vez; cambia una variable y observa cómo respondes."),
+            ("Elige según tu objetivo", "Si tu meta principal es una habilidad estática, el lastre puede complementar tu práctica, no reemplazarla.")),
+        Article("🧭", "Propiocepción: usar la percepción en cada intento", "Práctica", "5 min",
+            "La práctica de habilidades incluye prestar atención a cómo se siente una posición y qué ajuste la vuelve más estable. Esa observación puede convertir intentos al azar en repeticiones con un propósito claro.",
+            "Elige una señal sencilla —por ejemplo, presión en las manos o posición de la cadera— y obsérvala durante unos pocos intentos controlados.",
+            ("Atiende una señal", "Cambiar el foco de cada intento dificulta saber qué ajuste produjo una diferencia."),
+            ("Repite en condiciones parecidas", "Mantener el mismo apoyo y variante ayuda a notar cambios pequeños."),
+            ("Anota lo que descubriste", "Escribe una frase sobre la sensación o corrección que quieres probar la próxima vez.")),
+        Article("📈", "Cómo saber si una progresión te está funcionando", "Progreso", "4 min",
+            "El progreso puede aparecer como más control, repeticiones más consistentes o una variante un poco más exigente. Mirar un solo récord puede ocultar esos avances.",
+            "Compara tres sesiones con el mismo estándar antes de decidir si avanzas, mantienes o simplificas una progresión.",
+            ("Elige indicadores claros", "Usa una o dos señales que puedas repetir: repeticiones, segundos de calidad o percepción de esfuerzo."),
+            ("No cambies la regla al comparar", "Si la técnica o el rango cambian, anótalo; una marca distinta no siempre es una mejora comparable."),
+            ("Avanza cuando haya consistencia", "Usa el patrón de varias sesiones para elegir el próximo paso en lugar de reaccionar a un único buen día."))
+    };
+
+    private int GetWeekIndex()
+    {
+        var epoch = new DateTime(2026, 1, 1);
+        var days = (DateTime.Now.Date - epoch).Days;
+        var week = days / 7;
+        return ((week % articles.Count) + articles.Count) % articles.Count;
+    }
+
+    private static BlogArticle Article(string icon, string title, string category, string readTime, string summary, string action,
+        params (string Title, string Content)[] sections)
+    {
+        return new BlogArticle
+        {
+            Icon = icon,
+            Title = title,
+            Category = category,
+            ReadTime = readTime,
+            Summary = summary,
+            Action = action,
+            Sections = sections.Select(s => new BlogSection { Title = s.Title, Content = s.Content }).ToList()
+        };
+    }
+
+    private sealed class BlogArticle
+    {
+        public string Slug { get; set; } = "";
+        public string Icon { get; set; } = "📖";
+        public string Title { get; set; } = "";
+        public string Category { get; set; } = "";
+        public string ReadTime { get; set; } = "";
+        public string Summary { get; set; } = "";
+        public string Action { get; set; } = "";
+        public List<BlogSection> Sections { get; set; } = new();
+    }
+
+    private sealed class BlogSection
+    {
+        public string Title { get; set; } = "";
+        public string Content { get; set; } = "";
+    }
+}

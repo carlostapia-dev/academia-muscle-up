@@ -1,0 +1,199 @@
+@page "/calculadora"
+@page "/test"
+@using CalisteniaLab.Models
+
+<PageTitle>Evaluación calisténica | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <h2 class="text-white mb-1"><i class="bi bi-trophy text-warning me-2"></i>Evaluación & Test de Nivel</h2>
+    <p class="text-secondary small mb-0">Registra marcas estrictas y obtén una referencia orientativa de tus bases de fuerza y resistencia.</p>
+</div>
+
+<div class="cali-card mb-4">
+    <h5 class="text-white mb-2"><i class="bi bi-clipboard-check text-info me-2"></i>Protocolo para que el resultado sirva</h5>
+    <div class="row g-3 small">
+        <div class="col-md-4">
+            <div class="text-warning fw-bold mb-1">Antes</div>
+            <div class="text-secondary">Calienta y prueba los movimientos en un día descansado. Evita comparar resultados tomados con fatiga o condiciones muy distintas.</div>
+        </div>
+        <div class="col-md-4">
+            <div class="text-info fw-bold mb-1">Durante</div>
+            <div class="text-secondary">Cuenta solo repeticiones completas y controladas. Detén la serie al perder el rango o la técnica; para la plancha, termina cuando ya no puedas mantener la posición.</div>
+        </div>
+        <div class="col-md-4">
+            <div class="text-success fw-bold mb-1">Al repetir</div>
+            <div class="text-secondary">Usa el mismo estándar y descansos. Repite cada 4–6 semanas para seguir tendencias, no para tomar el puntaje como una clasificación deportiva oficial.</div>
+        </div>
+    </div>
+    <div class="small text-secondary mt-3">
+        <i class="bi bi-info-circle text-warning me-1"></i>
+        Los puntajes y rangos son una guía interna de la app, no una prueba clínica ni una norma ajustada por edad, peso o experiencia. No hagas máximos si sientes dolor.
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Test Form Column -->
+    <div class="col-lg-6">
+        <div class="cali-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="text-white mb-0"><i class="bi bi-pencil-square text-info me-2"></i>Tus Marcas Máximas</h5>
+                <div class="d-flex gap-1">
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="LoadNovicePreset">Novato</button>
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="LoadInterPreset">Medio</button>
+                    <button class="btn btn-sm btn-outline-warning" @onclick="LoadProPreset">Pro</button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-light small fw-bold d-flex justify-content-between">
+                    <span><i class="bi bi-arrow-up-circle text-warning me-1"></i> Dominadas Estrictas (Pull-ups)</span>
+                    <span class="text-warning">@assessment.PullUps reps</span>
+                </label>
+                <input type="range" class="form-range" min="0" max="30" @bind="assessment.PullUps" @bind:event="oninput" />
+                <div class="d-flex justify-content-between text-muted" style="font-size: 0.75rem;">
+                    <span>0</span><span>10</span><span>20</span><span>30 (máx.)</span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-light small fw-bold d-flex justify-content-between">
+                    <span><i class="bi bi-arrow-down-circle text-info me-1"></i> Fondos en Paralelas (Dips)</span>
+                    <span class="text-info">@assessment.Dips reps</span>
+                </label>
+                <input type="range" class="form-range" min="0" max="40" @bind="assessment.Dips" @bind:event="oninput" />
+                <div class="d-flex justify-content-between text-muted" style="font-size: 0.75rem;">
+                    <span>0</span><span>15</span><span>30</span><span>40 (máx.)</span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-light small fw-bold d-flex justify-content-between">
+                    <span><i class="bi bi-dash-circle text-primary me-1"></i> Flexiones de Pecho (Push-ups)</span>
+                    <span class="text-primary">@assessment.PushUps reps</span>
+                </label>
+                <input type="range" class="form-range" min="0" max="60" @bind="assessment.PushUps" @bind:event="oninput" />
+                <div class="d-flex justify-content-between text-muted" style="font-size: 0.75rem;">
+                    <span>0</span><span>20</span><span>40</span><span>60+</span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-light small fw-bold d-flex justify-content-between">
+                    <span><i class="bi bi-chevron-double-down text-success me-1"></i> Sentadillas (Squats)</span>
+                    <span class="text-success">@assessment.Squats reps</span>
+                </label>
+                <input type="range" class="form-range" min="0" max="80" @bind="assessment.Squats" @bind:event="oninput" />
+                <div class="d-flex justify-content-between text-muted" style="font-size: 0.75rem;">
+                    <span>0</span><span>25</span><span>50</span><span>80+</span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-light small fw-bold d-flex justify-content-between">
+                    <span><i class="bi bi-shield-shaded text-danger me-1"></i> Plancha Abdominal (Segundos)</span>
+                    <span class="text-danger">@assessment.PlankSeconds seg</span>
+                </label>
+                <input type="range" class="form-range" min="0" max="180" step="5" @bind="assessment.PlankSeconds" @bind:event="oninput" />
+                <div class="d-flex justify-content-between text-muted" style="font-size: 0.75rem;">
+                    <span>0s</span><span>60s</span><span>120s</span><span>180s</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Column -->
+    <div class="col-lg-6">
+        <div class="cali-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <h5 class="text-white mb-3"><i class="bi bi-award text-warning me-2"></i>Veredicto del Atleta</h5>
+
+                <!-- Rank Card -->
+                <div class="p-4 rounded-4 text-center mb-4" style="background: rgba(15, 23, 42, 0.85); border: 2px solid @assessment.RankBadgeColor;">
+                    <div class="small text-uppercase tracking-wider text-secondary mb-1">Rango Obtenido</div>
+                    <h3 class="fw-extrabold mb-2" style="color: @assessment.RankBadgeColor;">
+                        @assessment.RankTier
+                    </h3>
+                    <div class="d-inline-block px-3 py-1 rounded-pill bg-dark border border-secondary text-white small">
+                        Puntuación: <strong class="text-warning">@assessment.TotalScore PTS</strong>
+                    </div>
+                </div>
+
+                <!-- Analysis / Recommendations -->
+                <h6 class="text-white mb-2"><i class="bi bi-lightbulb text-warning me-2"></i>Diagnóstico y Recomendación</h6>
+                <div class="p-3 rounded-3 mb-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid #1e293b;">
+                    <p class="text-light small mb-0">
+                        @assessment.Recommendation
+                    </p>
+                </div>
+
+                <!-- Benchmarks -->
+                <h6 class="text-white mb-2"><i class="bi bi-bar-chart-line text-info me-2"></i>Escala de Rangos</h6>
+                <div class="small text-secondary">
+                    <div class="d-flex justify-content-between py-1 border-bottom border-secondary">
+                        <span class="text-success">Rango C (Iniciado)</span>
+                        <span>0 - 99 pts</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom border-secondary">
+                        <span class="text-primary">Rango B (Guerrero)</span>
+                        <span>100 - 229 pts</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom border-secondary">
+                        <span style="color: #a78bfa;">Rango A (Avanzado)</span>
+                        <span>230 - 349 pts</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-warning">Rango S (Bestia)</span>
+                        <span>350+ pts</span>
+                    </div>
+                </div>
+                <div class="small text-secondary mt-3">
+                    Puntos: dominada ×4, fondo ×3, flexión ×2, sentadilla ×1 y plancha ÷3. La escala prioriza la tracción y el empuje; interpreta el total junto con cada marca.
+                </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-top border-secondary text-center">
+                <span class="text-muted small">
+                    <i class="bi bi-info-circle me-1"></i> Rangos orientativos de esta herramienta; no son estándares universales de rendimiento.
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private AthleteAssessment assessment = new()
+    {
+        PullUps = 8,
+        Dips = 12,
+        PushUps = 25,
+        Squats = 30,
+        PlankSeconds = 60
+    };
+
+    private void LoadNovicePreset()
+    {
+        assessment.PullUps = 3;
+        assessment.Dips = 5;
+        assessment.PushUps = 12;
+        assessment.Squats = 20;
+        assessment.PlankSeconds = 40;
+    }
+
+    private void LoadInterPreset()
+    {
+        assessment.PullUps = 10;
+        assessment.Dips = 16;
+        assessment.PushUps = 30;
+        assessment.Squats = 40;
+        assessment.PlankSeconds = 75;
+    }
+
+    private void LoadProPreset()
+    {
+        assessment.PullUps = 18;
+        assessment.Dips = 28;
+        assessment.PushUps = 50;
+        assessment.Squats = 60;
+        assessment.PlankSeconds = 120;
+    }
+}

@@ -1,0 +1,221 @@
+@page "/ejercicios"
+@inject CalisthenicsDataService DataService
+
+<PageTitle>Biblioteca de ejercicios | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="text-white mb-1"><i class="bi bi-collection text-warning me-2"></i>Biblioteca de Ejercicios</h2>
+            <p class="text-secondary small mb-0">Catálogo de movimientos calisténicos, progresiones técnicas y grupos musculares.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <span class="badge bg-dark border border-secondary text-secondary px-3 py-2 rounded-pill">
+                @filteredExercises.Count() ejercicios encontrados
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Controls / Search & Filters -->
+<div class="cali-card mb-4">
+    <div class="row g-3 align-items-center">
+        <div class="col-md-5">
+            <div class="input-group">
+                <span class="input-group-text bg-dark border-secondary text-secondary">
+                    <i class="bi bi-search"></i>
+                </span>
+                <input type="text" class="form-control cali-input border-secondary" placeholder="Buscar por nombre o músculo..."
+                       @bind="searchTerm" @bind:event="oninput" />
+                @if (!string.IsNullOrEmpty(searchTerm))
+                {
+                    <button class="btn btn-outline-secondary" @onclick="() => searchTerm = string.Empty">
+                        <i class="bi bi-x"></i>
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <select class="form-select cali-select border-secondary" @bind="selectedCategory">
+                <option value="">Todas las Categorías</option>
+                <option value="Empuje">Empuje (Push)</option>
+                <option value="Traccion">Tracción (Pull)</option>
+                <option value="Piernas">Piernas (Legs)</option>
+                <option value="Core">Core / Abdomen</option>
+                <option value="Estaticos">Estáticos / Skills</option>
+                <option value="Movilidad">Movilidad</option>
+                <option value="Yoga">Yoga</option>
+                <option value="Flexibilidad">Flexibilidad</option>
+            </select>
+        </div>
+
+        <div class="col-md-3">
+            <select class="form-select cali-select border-secondary" @bind="selectedDifficulty">
+                <option value="">Todas las Dificultades</option>
+                <option value="Principiante">Principiante</option>
+                <option value="Intermedio">Intermedio</option>
+                <option value="Avanzado">Avanzado</option>
+                <option value="Elite">Élite</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<!-- Exercise Grid -->
+<div class="row g-4">
+    @if (!filteredExercises.Any())
+    {
+        <div class="col-12 text-center py-5">
+            <div class="fs-1 text-secondary mb-2">🔍</div>
+            <h5 class="text-white">No se encontraron ejercicios</h5>
+            <p class="text-secondary small">Prueba modificando los filtros de búsqueda o categoría.</p>
+            <button class="btn btn-sm btn-cali-outline mt-2" @onclick="ResetFilters">Reiniciar Filtros</button>
+        </div>
+    }
+    else
+    {
+        @foreach (var exercise in filteredExercises)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="cali-card h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="fs-3">@exercise.Icon</div>
+                            <div class="d-flex gap-1">
+                                <span class="badge-category">@exercise.Category</span>
+                                <span class="badge @GetBadgeClass(exercise.Difficulty)">@exercise.Difficulty</span>
+                            </div>
+                        </div>
+
+                        <h5 class="text-white mt-2 mb-1">@exercise.Name</h5>
+                        <p class="text-secondary small mb-3">@exercise.Description</p>
+                        <div class="small text-info mb-3">
+                            <i class="bi bi-clock me-1"></i><strong>Dosis sugerida:</strong>
+                            @exercise.RecommendedSets series · @exercise.RecommendedDose
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="small text-muted mb-1"><i class="bi bi-bullseye text-warning me-1"></i><strong>Objetivo:</strong> @exercise.TargetMuscles</div>
+                            <div class="small text-muted"><i class="bi bi-arrows-collapse text-info me-1"></i><strong>Secundarios:</strong> @exercise.SecondaryMuscles</div>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-sm btn-cali-outline w-100 mt-2" @onclick="() => OpenModal(exercise)">
+                        <i class="bi bi-info-circle me-1"></i> Ver Guía & Técnica
+                    </button>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<!-- Exercise Detail Modal / Sheet -->
+@if (selectedExercise != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(6px);">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content cali-card border-warning">
+                <div class="modal-header border-secondary pb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fs-2">@selectedExercise.Icon</span>
+                        <div>
+                            <h4 class="modal-title text-white mb-0">@selectedExercise.Name</h4>
+                            <div class="d-flex gap-2 mt-1">
+                                <span class="badge-category">@selectedExercise.Category</span>
+                                <span class="badge @GetBadgeClass(selectedExercise.Difficulty)">@selectedExercise.Difficulty</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
+                </div>
+
+                <div class="modal-body py-3">
+                    <p class="text-light mb-3">@selectedExercise.Description</p>
+                    <div class="small text-info mb-3">
+                        <strong>Dosis sugerida:</strong>
+                        @selectedExercise.RecommendedSets series · @selectedExercise.RecommendedDose
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.03); border: 1px solid #1e293b;">
+                                <div class="small text-warning fw-bold mb-1"><i class="bi bi-arrow-left-circle me-1"></i> Progresión Previa</div>
+                                <div class="text-white small">@selectedExercise.ProgressionPrevious</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.03); border: 1px solid #1e293b;">
+                                <div class="small text-info fw-bold mb-1"><i class="bi bi-arrow-right-circle me-1"></i> Siguiente Nivel</div>
+                                <div class="text-white small">@selectedExercise.ProgressionNext</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="text-white mb-2"><i class="bi bi-check2-circle text-success me-2"></i>Instrucciones Paso a Paso</h6>
+                    <ol class="text-secondary small ps-3 mb-4">
+                        @foreach (var step in selectedExercise.Instructions)
+                        {
+                            <li class="mb-2 text-light">@step</li>
+                        }
+                    </ol>
+
+                    <h6 class="text-white mb-2"><i class="bi bi-exclamation-triangle text-warning me-2"></i>Claves de Postura y Consejos</h6>
+                    <ul class="text-secondary small ps-3 mb-0">
+                        @foreach (var tip in selectedExercise.Tips)
+                        {
+                            <li class="mb-1 text-secondary">@tip</li>
+                        }
+                    </ul>
+                </div>
+
+                <div class="modal-footer border-secondary pt-3">
+                    <button type="button" class="btn btn-cali-outline" @onclick="CloseModal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string searchTerm = "";
+    private string selectedCategory = "";
+    private string selectedDifficulty = "";
+    private Exercise? selectedExercise;
+
+    private IEnumerable<Exercise> filteredExercises =>
+        DataService.GetExercises().Where(e =>
+            (string.IsNullOrWhiteSpace(searchTerm) ||
+             e.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+             e.TargetMuscles.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+             e.Description.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(selectedCategory) || e.Category.ToString() == selectedCategory) &&
+            (string.IsNullOrWhiteSpace(selectedDifficulty) || e.Difficulty.ToString() == selectedDifficulty)
+        );
+
+    private void ResetFilters()
+    {
+        searchTerm = "";
+        selectedCategory = "";
+        selectedDifficulty = "";
+    }
+
+    private void OpenModal(Exercise exercise)
+    {
+        selectedExercise = exercise;
+    }
+
+    private void CloseModal()
+    {
+        selectedExercise = null;
+    }
+
+    private string GetBadgeClass(DifficultyLevel level) => level switch
+    {
+        DifficultyLevel.Principiante => "badge-beginner",
+        DifficultyLevel.Intermedio => "badge-intermediate",
+        DifficultyLevel.Avanzado => "badge-advanced",
+        DifficultyLevel.Elite => "badge-elite",
+        _ => "badge-intermediate"
+    };
+}

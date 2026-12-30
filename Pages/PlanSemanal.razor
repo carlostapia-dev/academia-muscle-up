@@ -1,0 +1,672 @@
+@page "/plan-semanal"
+@using System.Text.Json.Serialization
+@inject IJSRuntime JS
+@inject CalisthenicsDataService DataService
+
+<PageTitle>Plan semanal | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="text-white mb-1"><i class="bi bi-calendar-week text-warning me-2"></i>Planes Semanales (Lunes a Viernes)</h2>
+            <p class="text-secondary small mb-0">Selecciona tu nivel y carga una planificación de 5 días. Tus cambios se guardan en tu cuenta.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-sm btn-outline-success" @onclick="LoadNovicePlan">
+                <i class="bi bi-seedling me-1"></i> Novatos
+            </button>
+            <button class="btn btn-sm btn-outline-primary" @onclick="LoadIntermediatePlan">
+                <i class="bi bi-shield-shaded me-1"></i> Intermedios
+            </button>
+            <button class="btn btn-sm btn-outline-warning" @onclick="LoadAdvancedPlan">
+                <i class="bi bi-fire me-1"></i> Avanzados
+            </button>
+            <button class="btn btn-sm btn-outline-danger" @onclick="LoadElitePlan">
+                <i class="bi bi-lightning-charge-fill me-1"></i> Élite
+            </button>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(stateError))
+{
+    <div class="alert alert-warning" role="status">@stateError</div>
+}
+
+<!-- Resumen Semanal de Progreso -->
+<div class="cali-card mb-4 border-warning">
+    <div class="row align-items-center">
+        <div class="col-md-7">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge @activePlanBadge">@currentPlanLevel</span>
+                <h5 class="text-white mb-0">@currentPlanTitle</h5>
+            </div>
+            <p class="text-secondary small mb-2">Días completados esta semana: <strong class="text-warning">@completedDaysCount de 5 días (@completionPercentage%)</strong></p>
+            <div class="progress" style="height: 10px; background-color: #1e293b;">
+                <div class="progress-bar bg-warning progress-bar-striped progress-bar-animated"
+                     role="progressbar"
+                     style="width: @(completionPercentage)%">
+                </div>
+            </div>
+        </div>
+        <div class="col-md-5 text-md-end mt-3 mt-md-0">
+            <button class="btn btn-sm btn-outline-danger" @onclick="ResetWeeklyProgress">
+                <i class="bi bi-arrow-counterclockwise me-1"></i> Reiniciar Semana
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Selector de Día (Lunes a Viernes) -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+    @for (int i = 0; i < weekDays.Count; i++)
+    {
+        var day = weekDays[i];
+        var isCurrent = activeDayIndex == i;
+        <button class="btn @(isCurrent ? "btn-cali" : "btn-cali-outline") position-relative"
+                @onclick="() => SelectDay(weekDays.IndexOf(day))">
+            @if (day.IsCompleted)
+            {
+                <i class="bi bi-check-circle-fill text-success me-1"></i>
+            }
+            else
+            {
+                <i class="bi bi-calendar-event me-1"></i>
+            }
+            @day.DayName
+            <span class="badge @(day.IsCompleted ? "bg-success" : "bg-dark border border-secondary") ms-1 small">
+                @day.Focus
+            </span>
+        </button>
+    }
+</div>
+
+<!-- Panel del Día Seleccionado -->
+@if (activeDay != null)
+{
+    <div class="cali-card mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-3 mb-3 border-bottom border-secondary">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <h3 class="text-white mb-0">@activeDay.DayName</h3>
+                    <span class="badge-category">@activeDay.Focus</span>
+                </div>
+                <p class="text-secondary small mb-0">@activeDay.Description</p>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <div class="form-check form-switch fs-5">
+                    <input class="form-check-input bg-dark border-secondary" type="checkbox" id="completeSwitch"
+                           checked="@activeDay.IsCompleted" @onchange="ToggleDayCompletion">
+                    <label class="form-check-label text-light fs-6" for="completeSwitch">
+                        @(activeDay.IsCompleted ? "¡Día Completado!" : "Marcar como hecho")
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lista de Ejercicios del Día -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="text-white mb-0"><i class="bi bi-list-task text-warning me-2"></i>Ejercicios Asignados</h5>
+            <button class="btn btn-sm btn-cali-cyan" @onclick="() => showAddExerciseForm = !showAddExerciseForm">
+                <i class="bi bi-plus-lg me-1"></i> Añadir Ejercicio
+            </button>
+        </div>
+
+        @if (showAddExerciseForm)
+        {
+            <div class="p-3 rounded-3 mb-4" style="background: rgba(15, 23, 42, 0.9); border: 1px solid #06b6d4;">
+                <h6 class="text-info mb-2">Agregar nuevo ejercicio a @activeDay.DayName:</h6>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="small text-secondary">Nombre del ejercicio:</label>
+                        <input type="text" class="form-control form-control-sm cali-input" placeholder="Ej. Fondos en anillas RTO" @bind="newExerciseName" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small text-secondary">Series y Reps / Tiempo:</label>
+                        <input type="text" class="form-control form-control-sm cali-input" placeholder="Ej. 4 series x 8 reps" @bind="newExerciseSetsReps" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="small text-secondary">Descanso:</label>
+                        <input type="text" class="form-control form-control-sm cali-input" placeholder="Ej. 90 seg" @bind="newExerciseRest" />
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-sm btn-info w-100" @onclick="AddCustomExercise">Guardar</button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="background: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-secondary">
+                        <th style="width: 5%;">#</th>
+                        <th style="width: 45%;">Ejercicio</th>
+                        <th style="width: 25%;">Volumen (Series x Reps/Seg)</th>
+                        <th style="width: 15%;">Descanso</th>
+                        <th style="width: 10%;" class="text-end">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!activeDay.Exercises.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-secondary">
+                                No hay ejercicios asignados a este día. Añade uno con el botón superior o carga una plantilla de nivel.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (int i = 0; i < activeDay.Exercises.Count; i++)
+                        {
+                            var idx = i;
+                            var item = activeDay.Exercises[i];
+                            <tr class="border-secondary">
+                                <td class="text-warning fw-bold">@(idx + 1)</td>
+                                <td class="text-white fw-bold">
+                                    @item.Name
+                                    @if (!string.IsNullOrEmpty(item.Notes))
+                                    {
+                                        <div class="small text-secondary fw-normal">@item.Notes</div>
+                                    }
+                                </td>
+                                <td><span class="badge bg-secondary bg-opacity-50 text-light px-2 py-1">@item.SetsReps</span></td>
+                                <td class="text-secondary small"><i class="bi bi-stopwatch me-1"></i>@item.Rest</td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-danger py-0 px-2" @onclick="() => RemoveExercise(idx)">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    public class DaySchedule
+    {
+        public string DayName { get; set; } = string.Empty;
+        public string Focus { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public bool IsCompleted { get; set; }
+        public List<ScheduledExercise> Exercises { get; set; } = new();
+    }
+
+    public class ScheduledExercise
+    {
+        public string Name { get; set; } = string.Empty;
+        public string SetsReps { get; set; } = string.Empty;
+        public string Rest { get; set; } = "90 seg";
+        public string Notes { get; set; } = string.Empty;
+    }
+
+    private List<DaySchedule> weekDays = new();
+    private int activeDayIndex = 0;
+    private DaySchedule? activeDay => weekDays.Count > activeDayIndex ? weekDays[activeDayIndex] : null;
+
+    private string currentPlanTitle = "Plan Semanal Intermedio (Push / Pull / Legs)";
+    private string currentPlanLevel = "Intermedio";
+    private string activePlanBadge = "badge-intermediate";
+    private bool isStateReady;
+    private string stateError = "";
+
+    private bool showAddExerciseForm = false;
+    private string newExerciseName = "";
+    private string newExerciseSetsReps = "";
+    private string newExerciseRest = "90 seg";
+
+    private int completedDaysCount => weekDays.Count(d => d.IsCompleted);
+    private int completionPercentage => weekDays.Any() ? (int)Math.Round((double)completedDaysCount / weekDays.Count * 100) : 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadIntermediatePlan();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadFromStorage();
+            StateHasChanged();
+        }
+    }
+
+    private void SelectDay(int index)
+    {
+        activeDayIndex = index;
+        showAddExerciseForm = false;
+    }
+
+    private async Task ToggleDayCompletion(ChangeEventArgs e)
+    {
+        if (activeDay != null && e.Value is bool val)
+        {
+            activeDay.IsCompleted = val;
+            await SaveToStorage();
+        }
+    }
+
+    private async Task AddCustomExercise()
+    {
+        if (!string.IsNullOrWhiteSpace(newExerciseName) && activeDay != null)
+        {
+            activeDay.Exercises.Add(new ScheduledExercise
+            {
+                Name = newExerciseName.Trim(),
+                SetsReps = string.IsNullOrWhiteSpace(newExerciseSetsReps) ? "3 series x 10 reps" : newExerciseSetsReps.Trim(),
+                Rest = string.IsNullOrWhiteSpace(newExerciseRest) ? "90 seg" : newExerciseRest.Trim()
+            });
+
+            newExerciseName = "";
+            newExerciseSetsReps = "";
+            newExerciseRest = "90 seg";
+            showAddExerciseForm = false;
+            await SaveToStorage();
+        }
+    }
+
+    private async Task RemoveExercise(int index)
+    {
+        if (activeDay != null && index >= 0 && index < activeDay.Exercises.Count)
+        {
+            activeDay.Exercises.RemoveAt(index);
+            await SaveToStorage();
+        }
+    }
+
+    private async Task ResetWeeklyProgress()
+    {
+        foreach (var d in weekDays)
+        {
+            d.IsCompleted = false;
+        }
+        await SaveToStorage();
+    }
+
+    // ==================== 1. PLAN NOVATOS (LUNES A VIERNES) ====================
+    private async Task LoadNovicePlan()
+    {
+        currentPlanTitle = "Plan Semanal para Novatos: Fundamentos de Cero a Pro";
+        currentPlanLevel = "Novato";
+        activePlanBadge = "badge-beginner";
+
+        weekDays = new List<DaySchedule>
+        {
+            new DaySchedule
+            {
+                DayName = "Lunes",
+                Focus = "Empuje Básico",
+                Description = "Acondicionamiento de pecho, hombros y tríceps con flexiones adaptadas.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Flexiones Estándar (o inclinadas)", SetsReps = "4 series x 8-10 reps", Rest = "75 seg", Notes = "Pecho al suelo y codos en 45°." },
+                    new ScheduledExercise { Name = "Fondos en Banco", SetsReps = "3 series x 10-12 reps", Rest = "60 seg", Notes = "Espalda pegada al borde del banco." },
+                    new ScheduledExercise { Name = "Pike Push-ups suaves", SetsReps = "3 series x 6 reps", Rest = "75 seg", Notes = "Cadera en V invertida." },
+                    new ScheduledExercise { Name = "Plancha Abdominal con antebrazos", SetsReps = "3 series x 30 seg", Rest = "60 seg", Notes = "Tensión lumbar protegida." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Martes",
+                Focus = "Tracción & Agarre Inicial",
+                Description = "Primer contacto con la barra y fortalecimiento de espalda.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Dominadas Australianas (Remos)", SetsReps = "4 series x 10 reps", Rest = "75 seg", Notes = "Retracción escapular en el tirón." },
+                    new ScheduledExercise { Name = "Dead Hang Activo en Barra", SetsReps = "4 series x 30 seg", Rest = "60 seg", Notes = "Hombros separados de orejas." },
+                    new ScheduledExercise { Name = "Dominadas con banda o negativas suaves", SetsReps = "3 series x 4 reps", Rest = "90 seg", Notes = "Bajada controlada de 3 segundos." },
+                    new ScheduledExercise { Name = "Hollow Body Hold de rodillas", SetsReps = "3 series x 25 seg", Rest = "45 seg", Notes = "Zona lumbar fija al piso." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Miércoles",
+                Focus = "Piernas & Estabilidad",
+                Description = "Fortalecimiento de tren inferior y flexores de cadera.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Sentadillas al Aire Profundas", SetsReps = "4 series x 15 reps", Rest = "60 seg", Notes = "Talones pegados al suelo." },
+                    new ScheduledExercise { Name = "Zancadas Alternas", SetsReps = "3 series x 10 reps/pierna", Rest = "60 seg", Notes = "Torso erguido." },
+                    new ScheduledExercise { Name = "Elevaciones de Talones (Gemelos)", SetsReps = "4 series x 15 reps", Rest = "45 seg", Notes = "Pausa de 1 segundo arriba." },
+                    new ScheduledExercise { Name = "Hanging Knee Raises (rodillas colgado)", SetsReps = "3 series x 8 reps", Rest = "60 seg", Notes = "Sin balanceo por impulso." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Jueves",
+                Focus = "Hombros & Muñecas",
+                Description = "Movilidad articular y adaptación para evitar tendinitis.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Acondicionamiento de Muñecas en Suelo", SetsReps = "3 series x 12 balanceos", Rest = "45 seg", Notes = "Carga progresiva suave." },
+                    new ScheduledExercise { Name = "Wall Walk suave (hacia pino)", SetsReps = "3 series x 15 seg", Rest = "75 seg", Notes = "Caminar con pies por la pared." },
+                    new ScheduledExercise { Name = "Planche Leans suaves en suelo", SetsReps = "3 series x 12 seg", Rest = "60 seg", Notes = "Brazos totalmente rectos." },
+                    new ScheduledExercise { Name = "Flexiones declinadas suaves", SetsReps = "3 series x 8 reps", Rest = "60 seg", Notes = "Pies en un escalón bajo." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Viernes",
+                Focus = "Full Body Consolidación",
+                Description = "Circuito compuesto para cerrar la semana con volumen.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Flexiones Estándar", SetsReps = "3 series x 10 reps", Rest = "60 seg", Notes = "Rango de movimiento limpio." },
+                    new ScheduledExercise { Name = "Dominadas Australianas", SetsReps = "3 series x 10 reps", Rest = "60 seg", Notes = "Tirón al pecho." },
+                    new ScheduledExercise { Name = "Sentadillas al Aire", SetsReps = "3 series x 15 reps", Rest = "60 seg", Notes = "Profundidad completa." },
+                    new ScheduledExercise { Name = "Plancha Abdominal frontal", SetsReps = "3 series x 40 seg", Rest = "60 seg", Notes = "Máxima contracción de glúteo y core." }
+                }
+            }
+        };
+
+        await SaveToStorage();
+    }
+
+    // ==================== 2. PLAN INTERMEDIO (LUNES A VIERNES) ====================
+    private async Task LoadIntermediatePlan()
+    {
+        currentPlanTitle = "Plan Semanal Intermedio: Volumen, Dips & Pull-ups";
+        currentPlanLevel = "Intermedio";
+        activePlanBadge = "badge-intermediate";
+
+        weekDays = new List<DaySchedule>
+        {
+            new DaySchedule
+            {
+                DayName = "Lunes",
+                Focus = "Empuje (Push Torso)",
+                Description = "Fuerza y bombeo en pectorales, hombros y tríceps.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Fondos en Paralelas (Dips)", SetsReps = "4 series x 8-12 reps", Rest = "90 seg", Notes = "Bajar a 90 grados y bloquear arriba." },
+                    new ScheduledExercise { Name = "Flexiones Diamante", SetsReps = "4 series x 10-12 reps", Rest = "75 seg", Notes = "Codos pegados al cuerpo." },
+                    new ScheduledExercise { Name = "Pike Push-ups para Hombros", SetsReps = "4 series x 8-10 reps", Rest = "90 seg", Notes = "Empuje vertical con cadera alta." },
+                    new ScheduledExercise { Name = "Pseudo Planche Push-ups", SetsReps = "3 series x 6-8 reps", Rest = "75 seg", Notes = "Inclinación moderada hacia adelante." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Martes",
+                Focus = "Tracción (Pull Torso)",
+                Description = "Desarrollo de dorsales, bíceps y fuerza escapular estricta.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Dominadas Pronas Estrictas", SetsReps = "4 series x 6-10 reps", Rest = "90 seg", Notes = "Barbilla sobre la barra y dead hang abajo." },
+                    new ScheduledExercise { Name = "Dominadas Supinas (Chin-ups)", SetsReps = "3 series x 8-10 reps", Rest = "75 seg", Notes = "Pausa de 1 segundo arriba." },
+                    new ScheduledExercise { Name = "Dominadas Arqueras en Barra", SetsReps = "3 series x 5 reps/lado", Rest = "90 seg", Notes = "Aproximación a la fuerza unilateral." },
+                    new ScheduledExercise { Name = "Dead Hang Activo con peso", SetsReps = "3 series x 45 seg", Rest = "60 seg", Notes = "Fuerza de agarre y salud de hombros." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Miércoles",
+                Focus = "Piernas Unilaterales & Core",
+                Description = "Fuerza unilateral de tren inferior y compresión abdominal.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Pistol Squats (o asistidas)", SetsReps = "4 series x 6-8 reps/pierna", Rest = "90 seg", Notes = "Talón apoyado firmemente." },
+                    new ScheduledExercise { Name = "Sentadillas Búlgaras", SetsReps = "3 series x 12 reps/pierna", Rest = "60 seg", Notes = "Descenso vertical controlado." },
+                    new ScheduledExercise { Name = "Hanging Leg Raises a la Barra", SetsReps = "4 series x 10 reps", Rest = "75 seg", Notes = "Piernas rectas sin inercia." },
+                    new ScheduledExercise { Name = "L-Sit en Paralelas", SetsReps = "4 series x 15 seg", Rest = "60 seg", Notes = "Piernas paralelas y punta de pies estirada." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Jueves",
+                Focus = "Iniciación a Estáticos & Pino",
+                Description = "Técnica isométrica de palanca sin fatiga muscular previa.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Pino (Wall Handstand)", SetsReps = "5 series x 30 seg", Rest = "90 seg", Notes = "Alineación de hombros y empuje de muñecas." },
+                    new ScheduledExercise { Name = "Tuck Planche Holds", SetsReps = "4 series x 10-15 seg", Rest = "90 seg", Notes = "Protracción escapular marcada." },
+                    new ScheduledExercise { Name = "Tuck Front Lever Holds", SetsReps = "4 series x 10-12 seg", Rest = "90 seg", Notes = "Depresión escapular activa." },
+                    new ScheduledExercise { Name = "Skin the Cat en Anillas / Barra", SetsReps = "3 series x 4 reps", Rest = "75 seg", Notes = "Movilidad y control rotacional." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Viernes",
+                Focus = "Potencia & Muscle-Up Prep",
+                Description = "Aceleración concéntrica y transición sobre la barra.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Dominadas Explosivas al Esternón", SetsReps = "4 series x 5 reps", Rest = "120 seg", Notes = "Tirón explosivo buscando máxima altura." },
+                    new ScheduledExercise { Name = "Fondos en Barra Recta", SetsReps = "4 series x 8 reps", Rest = "90 seg", Notes = "Simulación del bloqueo del Muscle-Up." },
+                    new ScheduledExercise { Name = "Sentadillas con Salto Pliométricas", SetsReps = "4 series x 10 reps", Rest = "60 seg", Notes = "Potencia pliométrica de piernas." },
+                    new ScheduledExercise { Name = "Dragon Flag Negativas", SetsReps = "3 series x 5 reps", Rest = "75 seg", Notes = "Descenso rígido en tabla." }
+                }
+            }
+        };
+
+        await SaveToStorage();
+    }
+
+    // ==================== 3. PLAN AVANZADO (LUNES A VIERNES) ====================
+    private async Task LoadAdvancedPlan()
+    {
+        currentPlanTitle = "Plan Semanal Avanzado: Straddle Planche, Front Lever & HSPU";
+        currentPlanLevel = "Avanzado";
+        activePlanBadge = "badge-advanced";
+
+        weekDays = new List<DaySchedule>
+        {
+            new DaySchedule
+            {
+                DayName = "Lunes",
+                Focus = "Straddle Planche & HSPU",
+                Description = "Día de empuje horizontal y vertical de alta intensidad.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Straddle Planche Holds", SetsReps = "5 series x 6-8 seg", Rest = "150 seg", Notes = "Protracción máxima con RIR 1-2." },
+                    new ScheduledExercise { Name = "Wall Handstand Push-up (HSPU)", SetsReps = "4 series x 5-7 reps", Rest = "120 seg", Notes = "Descenso en trípode con cabeza por delante." },
+                    new ScheduledExercise { Name = "Pseudo Planche Push-ups profundas", SetsReps = "4 series x 6 reps", Rest = "90 seg", Notes = "Pausa de 2 segundos arriba marcando palanca." },
+                    new ScheduledExercise { Name = "Elevaciones Zanetti con mancuernas", SetsReps = "3 series x 8 reps", Rest = "60 seg", Notes = "Acondicionamiento del tendón del bíceps." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Martes",
+                Focus = "Front Lever & OAPU Prep",
+                Description = "Día de tracción estática y unilateral pesada.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Straddle / Full Front Lever Holds", SetsReps = "5 series x 6-8 seg", Rest = "150 seg", Notes = "Cuerpo en línea horizontal sin flexionar codos." },
+                    new ScheduledExercise { Name = "Negativas Excéntricas de OAPU a una mano", SetsReps = "4 series x 2 reps (5s)", Rest = "150 seg", Notes = "Descenso lento resistiendo con un brazo." },
+                    new ScheduledExercise { Name = "Front Lever Pull-ups en Adv Tuck", SetsReps = "4 series x 5 reps", Rest = "90 seg", Notes = "Tirar de codos hacia la cadera." },
+                    new ScheduledExercise { Name = "Dragon Flag en banco", SetsReps = "4 series x 6 reps", Rest = "75 seg", Notes = "Cuerpo rígido sin doblar caderas." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Miércoles",
+                Focus = "Anillas de Gimnasia & Piernas",
+                Description = "Inestabilidad 3D y fuerza unilateral pura de piernas.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Pistol Squats estrictas", SetsReps = "4 series x 8 reps/pierna", Rest = "90 seg", Notes = "Pausa de 1 segundo en el fondo." },
+                    new ScheduledExercise { Name = "Fondos en Anillas RTO", SetsReps = "4 series x 8 reps", Rest = "90 seg", Notes = "Rotación de anillas a 45° al bloquear." },
+                    new ScheduledExercise { Name = "Ring Muscle-up con False Grip", SetsReps = "4 series x 3-4 reps", Rest = "120 seg", Notes = "Transición lenta y controlada." },
+                    new ScheduledExercise { Name = "Sentadillas Búlgaras pesadas", SetsReps = "3 series x 10 reps/pierna", Rest = "60 seg", Notes = "Rango profundo de cuádriceps." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Jueves",
+                Focus = "Back Lever & Bandera Humana",
+                Description = "Tensión lateral e hiperextensión de hombros.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Back Lever Holds", SetsReps = "4 series x 8-10 seg", Rest = "120 seg", Notes = "Glúteos y lumbares en tabla dorsal." },
+                    new ScheduledExercise { Name = "Straddle Human Flag Holds", SetsReps = "4 series x 5-7 seg/lado", Rest = "120 seg", Notes = "Brazo inferior empuja el poste hacia arriba." },
+                    new ScheduledExercise { Name = "Pino Libre (Handstand) Práctica", SetsReps = "5 series x 25-30 seg", Rest = "90 seg", Notes = "Equilibrio con yemas de los dedos." },
+                    new ScheduledExercise { Name = "Windshield Wipers en barra", SetsReps = "3 series x 10 reps", Rest = "60 seg", Notes = "Fuerza rotacional de oblicuos." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Viernes",
+                Focus = "Muscle-Up & Carga Completa",
+                Description = "Consolidación semanal con alta demanda neuromuscular.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Muscle-Up en Barra Estricto", SetsReps = "5 series x 3-5 reps", Rest = "150 seg", Notes = "Sin balanceo de rodillas." },
+                    new ScheduledExercise { Name = "Fondos en Paralelas", SetsReps = "4 series x 10 reps", Rest = "90 seg", Notes = "Pausa de 2 segundos en el fondo." },
+                    new ScheduledExercise { Name = "Dominadas Pronas Explosivas", SetsReps = "4 series x 6 reps", Rest = "90 seg", Notes = "Tirón veloz al pecho." },
+                    new ScheduledExercise { Name = "V-Sit en Paralelas", SetsReps = "4 series x 12 seg", Rest = "60 seg", Notes = "Compresión máxima de cuádriceps y abdomen." }
+                }
+            }
+        };
+
+        await SaveToStorage();
+    }
+
+    // ==================== 4. PLAN ÉLITE (LUNES A VIERNES) ====================
+    private async Task LoadElitePlan()
+    {
+        currentPlanTitle = "Plan Semanal Élite: Full Planche, Maltese, OAPU & Iron Cross";
+        currentPlanLevel = "Élite";
+        activePlanBadge = "badge-elite";
+
+        weekDays = new List<DaySchedule>
+        {
+            new DaySchedule
+            {
+                DayName = "Lunes",
+                Focus = "Full Planche & Maltese",
+                Description = "Máxima palanca de empuje estático a nivel mundial.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Full Planche Holds", SetsReps = "5 series x 4-6 seg", Rest = "180 seg", Notes = "RIR 1. Codos 100% rectos y pies juntos." },
+                    new ScheduledExercise { Name = "Banded Maltese en Anillas", SetsReps = "4 series x 5-7 seg", Rest = "150 seg", Notes = "Apertura lateral a nivel pectoral." },
+                    new ScheduledExercise { Name = "Pseudo Planche Push-ups elevadas", SetsReps = "4 series x 5 reps", Rest = "120 seg", Notes = "Pausa isométrica de 2 segundos arriba." },
+                    new ScheduledExercise { Name = "Zanetti Dumbbell Supine Raise", SetsReps = "3 series x 8 reps", Rest = "60 seg", Notes = "Protección de la inserción miotendinosa." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Martes",
+                Focus = "Full Front Lever & One Arm Pull-Up",
+                Description = "Extrema fuerza de tracción isométrica y concéntrica a un brazo.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Full Front Lever Holds", SetsReps = "5 series x 6 seg", Rest = "180 seg", Notes = "Línea horizontal perfecta sin arquear la espalda." },
+                    new ScheduledExercise { Name = "One Arm Pull-Up (OAPU concéntrico)", SetsReps = "4 series x 1-2 reps/brazo", Rest = "180 seg", Notes = "Tracción desde dead hang sin kipping." },
+                    new ScheduledExercise { Name = "Front Lever Pull-ups", SetsReps = "4 series x 4 reps", Rest = "120 seg", Notes = "Barra tocando el abdomen." },
+                    new ScheduledExercise { Name = "Dead Hang a una mano", SetsReps = "3 series x 30 seg/brazo", Rest = "60 seg", Notes = "Fuerza extrema de antebrazo." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Miércoles",
+                Focus = "Iron Cross & Piernas de Fuerza",
+                Description = "Fuerza gimnástica en cruz y control articular unilateral.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Iron Cross con Banda en Anillas", SetsReps = "5 series x 6-8 seg", Rest = "180 seg", Notes = "Brazos totalmente en cruz a 90° del torso." },
+                    new ScheduledExercise { Name = "Dragon Squats", SetsReps = "4 series x 5 reps/pierna", Rest = "90 seg", Notes = "Pierna libre cruzada por detrás sin apoyo." },
+                    new ScheduledExercise { Name = "Pistol Squats profundas con pausa", SetsReps = "4 series x 8 reps/pierna", Rest = "90 seg", Notes = "Pausa de 2 segundos en el fondo." },
+                    new ScheduledExercise { Name = "Skin the Cat en Anillas", SetsReps = "3 series x 4 reps lentas", Rest = "60 seg", Notes = "Descompresión y rango articular." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Jueves",
+                Focus = "HSPU Libres & Human Flag",
+                Description = "Empuje vertical en pino libre sin apoyo y tensión lateral.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Freestanding HSPU (Flexiones en pino libre)", SetsReps = "5 series x 3-4 reps", Rest = "150 seg", Notes = "Control de equilibrio en trípode." },
+                    new ScheduledExercise { Name = "Full Human Flag Holds", SetsReps = "5 series x 4-6 seg/lado", Rest = "150 seg", Notes = "Línea horizontal perfecta en poste vertical." },
+                    new ScheduledExercise { Name = "Deficit Wall HSPU en paralelas", SetsReps = "3 series x 6 reps", Rest = "120 seg", Notes = "Hombros bajan por debajo de las manos." },
+                    new ScheduledExercise { Name = "Manna / V-Sit Holds en Paralelas", SetsReps = "4 series x 8 seg", Rest = "90 seg", Notes = "Caderas proyectadas hacia el frente." }
+                }
+            },
+            new DaySchedule
+            {
+                DayName = "Viernes",
+                Focus = "Combinaciones Isométricas & Dinámicas",
+                Description = "Superconjuntos de palanca y potencia terminal.",
+                Exercises = new()
+                {
+                    new ScheduledExercise { Name = "Slow Ring Muscle-up", SetsReps = "4 series x 3 reps", Rest = "150 seg", Notes = "100% estricto sin patada ni impulso." },
+                    new ScheduledExercise { Name = "Planche to Handstand Press", SetsReps = "4 series x 2 reps", Rest = "180 seg", Notes = "Transición con brazos totalmente rectos." },
+                    new ScheduledExercise { Name = "Front Lever a Back Lever (360°)", SetsReps = "3 series x 3 reps", Rest = "120 seg", Notes = "Rotación lenta a través de los brazos." },
+                    new ScheduledExercise { Name = "Dead Hang Pasivo Descompresivo", SetsReps = "2 series x 60 seg", Rest = "60 seg", Notes = "Regeneración espinal y descanso articular." }
+                }
+            }
+        };
+
+        await SaveToStorage();
+    }
+
+    private async Task SaveToStorage()
+    {
+        if (!isStateReady)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("caliSupabase.saveAppState", "weekly_plan", new
+            {
+                planTitle = currentPlanTitle,
+                planLevel = currentPlanLevel,
+                planBadge = activePlanBadge,
+                days = weekDays
+            });
+            stateError = "";
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            stateError = "No se pudo guardar el plan en tu cuenta. " + ex.Message;
+        }
+    }
+
+    private async Task LoadFromStorage()
+    {
+        try
+        {
+            var saved = await JS.InvokeAsync<WeeklyPlanState?>("caliSupabase.loadAppState", "weekly_plan");
+            if (saved != null)
+            {
+                if (!string.IsNullOrWhiteSpace(saved.PlanTitle)) currentPlanTitle = saved.PlanTitle;
+                if (!string.IsNullOrWhiteSpace(saved.PlanLevel)) currentPlanLevel = saved.PlanLevel;
+                if (!string.IsNullOrWhiteSpace(saved.PlanBadge)) activePlanBadge = saved.PlanBadge;
+                if (saved.Days is { Count: > 0 })
+                {
+                    weekDays = saved.Days;
+                }
+            }
+            stateError = "";
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            stateError = "No se pudo cargar el plan de tu cuenta. " + ex.Message;
+        }
+        finally
+        {
+            isStateReady = true;
+        }
+    }
+
+    private sealed class WeeklyPlanState
+    {
+        [JsonPropertyName("planTitle")]
+        public string PlanTitle { get; set; } = "";
+        [JsonPropertyName("planLevel")]
+        public string PlanLevel { get; set; } = "";
+        [JsonPropertyName("planBadge")]
+        public string PlanBadge { get; set; } = "";
+        [JsonPropertyName("days")]
+        public List<DaySchedule> Days { get; set; } = new();
+    }
+}

@@ -1,0 +1,393 @@
+@page "/habilidades-elite"
+
+<PageTitle>Habilidades avanzadas | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="text-white mb-1"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Estáticos & Isométricos de Élite</h2>
+            <p class="text-secondary small mb-0">Habilidades puramente estáticas: vencer la gravedad mediante tensión isométrica máxima sin movimiento articular.</p>
+        </div>
+        <div>
+            <span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50 px-3 py-2 rounded-pill small">
+                <i class="bi bi-shield-exclamation me-1"></i> Tensión Máxima en Tendones y SNC
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Skill Selector Buttons -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+    @foreach (var skill in staticSkillsList)
+    {
+        var isSelected = activeSkill.Id == skill.Id;
+        <button class="btn @(isSelected ? "btn-cali" : "btn-cali-outline")"
+                @onclick="() => activeSkill = skill">
+            <span class="me-1">@skill.Icon</span> @skill.Name
+        </button>
+    }
+</div>
+
+<!-- Active Static Showcase -->
+<div class="cali-card mb-4 border-warning">
+    <div class="row align-items-start mb-3">
+        <div class="col-lg-8">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge badge-elite">@activeSkill.DifficultyBadge</span>
+                <span class="badge-category">@activeSkill.Category</span>
+            </div>
+            <h2 class="text-white mb-1">
+                <span class="me-2">@activeSkill.Icon</span>@activeSkill.Name
+            </h2>
+            <p class="text-secondary lead fs-6 mb-3">@activeSkill.Description</p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+            <div class="p-3 rounded-3 text-start" style="background: rgba(15, 23, 42, 0.7); border: 1px solid #1e293b;">
+                <div class="small text-warning fw-bold mb-1"><i class="bi bi-shield-check me-1"></i> Requisitos Base:</div>
+                <div class="small text-secondary">@activeSkill.Prerequisites</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Biomechanics and Tendon Caution -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="p-3 rounded-3 h-100" style="background: rgba(6, 182, 212, 0.08); border-left: 4px solid #06b6d4;">
+                <div class="d-flex align-items-center gap-2 text-info fw-bold small mb-1">
+                    <i class="bi bi-diagram-3-fill"></i> Clave Biomecánica & Palanca:
+                </div>
+                <div class="small text-light">@activeSkill.BiomechanicsCue</div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="p-3 rounded-3 h-100" style="background: rgba(249, 115, 22, 0.08); border-left: 4px solid #f97316;">
+                <div class="d-flex align-items-center gap-2 text-warning fw-bold small mb-1">
+                    <i class="bi bi-exclamation-triangle-fill"></i> Salud Articular & Tendones:
+                </div>
+                <div class="small text-light">@activeSkill.TendonCaution</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Progression Ladder (Fases 1 a 4) -->
+    <h5 class="text-white mb-3"><i class="bi bi-layers-fill text-info me-2"></i>Hoja de Ruta Isométrica en 4 Fases</h5>
+    <div class="row g-3 mb-4">
+        @for (int i = 0; i < activeSkill.Phases.Count; i++)
+        {
+            var phase = activeSkill.Phases[i];
+            var stepNum = i + 1;
+            <div class="col-md-6 col-lg-3">
+                <div class="cali-card-elevated h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-dark border border-secondary text-warning fw-bold">Fase @stepNum</span>
+                        <span class="text-secondary small">@phase.TargetTime</span>
+                    </div>
+                    <h6 class="text-white mb-1">@phase.Name</h6>
+                    <p class="text-secondary small mb-2">@phase.Details</p>
+                    <div class="small text-muted" style="font-size: 0.75rem;">
+                        <i class="bi bi-arrow-right-short text-info"></i> Desbloqueo: <strong>@phase.RequirementToNext</strong>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Dedicated Isometric Hold Protocol -->
+    <h5 class="text-white mb-3"><i class="bi bi-stopwatch text-warning me-2"></i>Protocolo Isométrico Específico (Series, Tiempos & RIR)</h5>
+    <div class="p-3 rounded-3" style="background: rgba(0,0,0,0.3); border: 1px solid #1e293b;">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="background: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-secondary">
+                        <th>Orden</th>
+                        <th>Ejercicio Isométrico</th>
+                        <th>Volumen Isométrico / Series</th>
+                        <th>RIR Sugerido</th>
+                        <th>Descanso</th>
+                        <th>Enfoque Mental / Cue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in activeSkill.RoutineItems)
+                    {
+                        <tr class="border-secondary">
+                            <td class="text-warning fw-bold">@item.Order</td>
+                            <td class="text-white fw-bold">@item.ExerciseName</td>
+                            <td><span class="badge bg-secondary text-white">@item.Volume</span></td>
+                            <td><span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50">@item.Rir</span></td>
+                            <td class="text-secondary small"><i class="bi bi-clock-history me-1"></i>@item.Rest</td>
+                            <td class="text-secondary small">@item.FocusCue</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    public class SkillPhase
+    {
+        public string Name { get; set; } = string.Empty;
+        public string TargetTime { get; set; } = string.Empty;
+        public string Details { get; set; } = string.Empty;
+        public string RequirementToNext { get; set; } = string.Empty;
+    }
+
+    public class StaticRoutineItem
+    {
+        public string Order { get; set; } = string.Empty;
+        public string ExerciseName { get; set; } = string.Empty;
+        public string Volume { get; set; } = string.Empty;
+        public string Rir { get; set; } = "RIR 1-2";
+        public string Rest { get; set; } = string.Empty;
+        public string FocusCue { get; set; } = string.Empty;
+    }
+
+    public class StaticSkill
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Icon { get; set; } = string.Empty;
+        public string Category { get; set; } = "Estático Puro";
+        public string DifficultyBadge { get; set; } = "Élite";
+        public string Description { get; set; } = string.Empty;
+        public string Prerequisites { get; set; } = string.Empty;
+        public string BiomechanicsCue { get; set; } = string.Empty;
+        public string TendonCaution { get; set; } = string.Empty;
+        public List<SkillPhase> Phases { get; set; } = new();
+        public List<StaticRoutineItem> RoutineItems { get; set; } = new();
+    }
+
+    private List<StaticSkill> staticSkillsList = new();
+    private StaticSkill activeSkill = new();
+
+    protected override void OnInitialized()
+    {
+        staticSkillsList = GetPureStaticSkills();
+        activeSkill = staticSkillsList.First();
+    }
+
+    private List<StaticSkill> GetPureStaticSkills()
+    {
+        return new List<StaticSkill>
+        {
+            // 1. FULL PLANCHE
+            new StaticSkill
+            {
+                Id = "full-planche",
+                Name = "Full Planche",
+                Icon = "🦅",
+                Category = "Empuje Isométrico",
+                DifficultyBadge = "Élite Absoluto",
+                Description = "Sostener todo el cuerpo horizontal paralelo al suelo apoyado solo sobre las palmas con brazos totalmente estirados y piernas juntas.",
+                Prerequisites = "Straddle Planche de 8-10 segundos limpios, 20 fondos en paralelas con peso, protracción escapular de acero.",
+                BiomechanicsCue = "Al tener las piernas juntas, el centro de masas se aleja al máximo del fulcro (muñecas). El torque articular en el hombro alcanza entre 180 y 240 Nm.",
+                TendonCaution = "La carga sobre la inserción del tendón distal del bíceps es masiva. Jamás flexiones los codos durante la retención.",
+                Phases = new()
+                {
+                    new SkillPhase { Name = "Tuck Planche", TargetTime = "Aguante 15-20s", Details = "Rodillas pegadas firmemente al pecho, brazos rectos y protracción máxima.", RequirementToNext = "Aguantar 20s limpios" },
+                    new SkillPhase { Name = "Advanced Tuck", TargetTime = "Aguante 12-15s", Details = "Espalda plana a 90 grados respecto a los muslos, mayor carga anterior.", RequirementToNext = "Aguantar 15s con espalda recta" },
+                    new SkillPhase { Name = "Straddle Planche", TargetTime = "Aguante 8-10s", Details = "Piernas abiertas en V para acortar la palanca.", RequirementToNext = "Aguantar 10s con piernas en línea" },
+                    new SkillPhase { Name = "Full Planche", TargetTime = "Aguante 5-8s", Details = "Pies juntos y puntas estiradas. Dominio total de la gravedad.", RequirementToNext = "Consolidar 5s perfectos" }
+                },
+                RoutineItems = new()
+                {
+                    new StaticRoutineItem { Order = "1", ExerciseName = "Full / Straddle Planche Holds", Volume = "5 series x 4-6 seg", Rir = "RIR 1", Rest = "150 seg", FocusCue = "Empujar el suelo separando las escápulas (protracción)." },
+                    new StaticRoutineItem { Order = "2", ExerciseName = "Pseudo Planche Push-ups con pausa isométrica arriba", Volume = "4 series x 6 reps", Rir = "RIR 2", Rest = "90 seg", FocusCue = "Pausa de 2 segundos en el bloqueo arriba con máxima inclinación." },
+                    new StaticRoutineItem { Order = "3", ExerciseName = "Planche Leans en Paralelas", Volume = "4 series x 15 seg", Rir = "RIR 2", Rest = "60 seg", FocusCue = "Avanzar los hombros muy por delante de las muñecas." },
+                    new StaticRoutineItem { Order = "4", ExerciseName = "Elevaciones Zanetti con brazos rectos", Volume = "3 series x 10 reps", Rir = "RIR 3", Rest = "60 seg", FocusCue = "Carga ligera (2kg) con brazos rectos para acondicionar tendón de bíceps." }
+                }
+            },
+
+            // 2. STRADDLE PLANCHE
+            new StaticSkill
+            {
+                Id = "straddle-planche",
+                Name = "Straddle Planche",
+                Icon = "⚡",
+                Category = "Empuje Isométrico",
+                DifficultyBadge = "Avanzado / Élite",
+                Description = "Plancha isométrica horizontal con piernas abiertas en V. Es el paso puente obligatorio para dominar la fuerza de palanca.",
+                Prerequisites = "Advanced Tuck Planche de 15 segundos sólidos, 15 flexiones pseudo planche con pausa, buena flexibilidad en abducción de cadera.",
+                BiomechanicsCue = "Al separar las piernas en V, el centro de gravedad del cuerpo se traslada aproximadamente entre un 20% y un 28% más cerca de las muñecas.",
+                TendonCaution = "Mantener dedos ligeramente rotados hacia el exterior (45 grados) para aliviar el túnel carpiano y la flexión extrema de muñeca.",
+                Phases = new()
+                {
+                    new SkillPhase { Name = "Tuck Planche", TargetTime = "15-20s", Details = "Espalda en caparazón, codos rectos.", RequirementToNext = "20s limpios" },
+                    new SkillPhase { Name = "Adv Tuck Planche", TargetTime = "12-15s", Details = "Espalda plana horizontal.", RequirementToNext = "15s sin temblores" },
+                    new SkillPhase { Name = "Straddle con Banda", TargetTime = "10-12s", Details = "Banda elástica en cadera para calibrar la posición horizontal.", RequirementToNext = "Banda mínima" },
+                    new SkillPhase { Name = "Straddle Planche Libre", TargetTime = "6-10s", Details = "Apertura máxima de piernas con glúteos contraídos.", RequirementToNext = "8s sin perder altura" }
+                },
+                RoutineItems = new()
+                {
+                    new StaticRoutineItem { Order = "1", ExerciseName = "Straddle Planche Holds", Volume = "5 series x 6-8 seg", Rir = "RIR 1-2", Rest = "120-150 seg", FocusCue = "Apretar glúteos y apuntar las puntas de los pies hacia afuera." },
+                    new StaticRoutineItem { Order = "2", ExerciseName = "Straddle Planche Negatives (desde pino)", Volume = "4 series x 2 reps (4s)", Rir = "RIR 1", Rest = "120 seg", FocusCue = "Bajar desde pino hasta la horizontal resistiendo la caída." },
+                    new StaticRoutineItem { Order = "3", ExerciseName = "Pseudo Planche Push-ups", Volume = "4 series x 8 reps", Rir = "RIR 2", Rest = "90 seg", FocusCue = "Mantener protracción escapular arriba." }
+                }
+            },
+
+            // 3. MALTESE
+            new StaticSkill
+            {
+                Id = "maltese",
+                Name = "Maltese (Plancha Maltesa)",
+                Icon = "⚔️",
+                Category = "Isométrico Gimnástico",
+                DifficultyBadge = "Nivel Dios",
+                Description = "Variante extrema de plancha donde los brazos están abiertos hacia los laterales al nivel del torso formando una cruz baja.",
+                Prerequisites = "Straddle Planche sólida de 8s, Dominio completo de soporte en anillas RTO, fuerza de pectoral superior y bíceps acondicionada por años.",
+                BiomechanicsCue = "El vector de fuerza pasa de ser sagital (empuje hacia abajo) a una combinación de aducción horizontal extrema y flexión de hombro.",
+                TendonCaution = "La apertura lateral multiplica las fuerzas de corte en codos y hombros. Usar bandas de asistencia obligatoriamente en las primeras etapas.",
+                Phases = new()
+                {
+                    new SkillPhase { Name = "Maltese Lean en Suelo", TargetTime = "15-20s", Details = "Manos abiertas a los lados del torso con pies en suelo.", RequirementToNext = "Inclinación profunda sin doblar codos" },
+                    new SkillPhase { Name = "Banded Maltese en Anillas", TargetTime = "10-12s", Details = "Banda elástica en cadera para reducir entre 30% y 50% de peso corporal.", RequirementToNext = "Bajar el grosor de la banda" },
+                    new SkillPhase { Name = "Straddle Maltese", TargetTime = "5-8s", Details = "Piernas muy abiertas para reducir el momento de inercia longitudinal.", RequirementToNext = "8s con alineación perfecta" },
+                    new SkillPhase { Name = "Full Maltese", TargetTime = "3-5s", Details = "Cuerpo en tabla horizontal con brazos en cruz abierta a nivel pectoral.", RequirementToNext = "Retención estricta" }
+                },
+                RoutineItems = new()
+                {
+                    new StaticRoutineItem { Order = "1", ExerciseName = "Maltese con Banda en Anillas", Volume = "5 series x 5-7 seg", Rir = "RIR 1-2", Rest = "150 seg", FocusCue = "Brazos totalmente bloqueados, palmas hacia el suelo." },
+                    new StaticRoutineItem { Order = "2", ExerciseName = "Aperturas de Maltese en suelo con sliders", Volume = "4 series x 5 reps", Rir = "RIR 2", Rest = "90 seg", FocusCue = "Control excéntrico de apertura y empuje concéntrico." },
+                    new StaticRoutineItem { Order = "3", ExerciseName = "Zanetti Dumbbell Press", Volume = "3 series x 8 reps", Rir = "RIR 3", Rest = "75 seg", FocusCue = "Fortalecimiento de la inserción miotendinosa pectoral-bíceps." }
+                }
+            },
+
+            // 4. FRONT LEVER
+            new StaticSkill
+            {
+                Id = "front-lever",
+                Name = "Front Lever (Full & Straddle)",
+                Icon = "📏",
+                Category = "Tracción Isométrica",
+                DifficultyBadge = "Avanzado / Élite",
+                Description = "Mantener el cuerpo completamente horizontal suspendido en la barra como una plancha invertida mediante extensión isométrica dorsal.",
+                Prerequisites = "15 dominadas pronas estrictas, 10 Hanging Leg Raises a la barra, Dragon Flag de 10 segundos.",
+                BiomechanicsCue = "El dorsal ancho y el redondo mayor aplican un torque de extensión de hombro de brazos rectos para equilibrar el peso corporal entero.",
+                TendonCaution = "La tensión se concentra en los tendones del dorsal ancho y bíceps braquial. Mantener la cabeza neutra para evitar sobrecarga cervical.",
+                Phases = new()
+                {
+                    new SkillPhase { Name = "Tuck Front Lever", TargetTime = "15-20s", Details = "Rodillas pegadas al pecho con espalda horizontal paralela al suelo.", RequirementToNext = "Aguantar 20s" },
+                    new SkillPhase { Name = "Advanced Tuck", TargetTime = "12-15s", Details = "Rodillas en ángulo de 90° respecto a las caderas.", RequirementToNext = "Aguantar 15s" },
+                    new SkillPhase { Name = "Straddle Front Lever", TargetTime = "8-10s", Details = "Piernas estiradas abiertas ampliamente en V.", RequirementToNext = "Aguantar 10s horizontal" },
+                    new SkillPhase { Name = "Full Front Lever", TargetTime = "5-8s", Details = "Cuerpo cerrado con pies juntos totalmente alineado.", RequirementToNext = "Consolidar 5s perfectos" }
+                },
+                RoutineItems = new()
+                {
+                    new StaticRoutineItem { Order = "1", ExerciseName = "Front Lever Holds (Straddle o Full)", Volume = "5 series x 6-8 seg", Rir = "RIR 1-2", Rest = "120-150 seg", FocusCue = "Brazos totalmente rectos, pensar en bajar la barra hacia los muslos." },
+                    new StaticRoutineItem { Order = "2", ExerciseName = "Front Lever Raises (elevaciones a la barra)", Volume = "4 series x 5 reps", Rir = "RIR 2", Rest = "90 seg", FocusCue = "Subir desde dead hang hasta posición horizontal con brazos rectos." },
+                    new StaticRoutineItem { Order = "3", ExerciseName = "Dragon Flag Isométrico en Banco", Volume = "3 series x 15 seg", Rir = "RIR 2", Rest = "75 seg", FocusCue = "Tensión monolítica en la pared abdominal." }
+                }
+            },
+
+            // 5. BACK LEVER
+            new StaticSkill
+            {
+                Id = "back-lever",
+                Name = "Back Lever",
+                Icon = "🔄",
+                Category = "Extensión Isométrica",
+                DifficultyBadge = "Intermedio / Avanzado",
+                Description = "Cuerpo horizontal suspendido boca abajo colgado de la barra o anillas con extensión escapular posterior.",
+                Prerequisites = "German Hang activo con excelente movilidad de hombro de 30s, 12 fondos en paralelas, 10 Skin the Cat en anillas.",
+                BiomechanicsCue = "Gran demanda de estabilización posterior de la cintura escapular con brazos en hiperextensión por detrás del eje del tronco.",
+                TendonCaution = "Demanda muy alta sobre el tendón del bíceps en posición pronada. Se recomienda comenzar siempre con agarre neutro o supino suave.",
+                Phases = new()
+                {
+                    new SkillPhase { Name = "German Hang Activo", TargetTime = "30-45s", Details = "Extensión de hombro completa por detrás del torso sin dolor.", RequirementToNext = "45s cómodo" },
+                    new SkillPhase { Name = "Tuck Back Lever", TargetTime = "15-20s", Details = "Rodillas al pecho mirando al suelo en horizontal.", RequirementToNext = "20s" },
+                    new SkillPhase { Name = "Straddle Back Lever", TargetTime = "10-12s", Details = "Piernas abiertas en V con glúteos contraídos.", RequirementToNext = "12s" },
+                    new SkillPhase { Name = "Full Back Lever", TargetTime = "8-10s", Details = "Línea dorsal completamente horizontal con piernas juntas.", RequirementToNext = "10s perfectos" }
+                },
+                RoutineItems = new()
+                {
+                    new StaticRoutineItem { Order = "1", ExerciseName = "Back Lever Holds", Volume = "4 series x 8-10 seg", Rir = "RIR 1-2", Rest = "120 seg", FocusCue = "Apretar glúteos y mantener el abdomen cerrado." },
+                    new StaticRoutineItem { Order = "2", ExerciseName = "Skin the Cat en Anillas", Volume = "4 series x 4 reps lentas", Rir = "RIR 2", Rest = "90 seg", FocusCue = "Rango de movilidad completo y regreso controlado." },
+                    new StaticRoutineItem { Order = "3", ExerciseName = "German Hang Pull-outs", Volume = "3 series x 5 reps", Rir = "RIR 2", Rest = "75 seg", FocusCue = "Fuerza concéntrica desde la posición de estiramiento." }
+                }
+            },
+
+            // 6. HUMAN FLAG
+            new StaticSkill
+            {
+                Id = "human-flag",
+                Name = "Human Flag (Bandera Humana)",
+                Icon = "🚩",
+                Category = "Isométrico Lateral",
+                DifficultyBadge = "Avanzado / Élite",
+                Description = "Cuerpo completamente extendido en el aire perpendicular a una barra vertical mediante empuje inferior y tracción superior.",
+                Prerequisites = "15 dominadas pronas, 15 fondos, fuerza de oblicuos en Windshield Wipers de 12 repeticiones.",
+                BiomechanicsCue = "Fuerza de par de torsión (couple torque): la mano inferior crea un vector de empuje ascendente mientras la superior crea un anclaje de tracción.",
+                TendonCaution = "La muñeca inferior soporta una enorme compresión lateral. Usar barra vertical de buen agarre o magnesio.",
+                Phases = new()
+                {
+                    new SkillPhase { Name = "Elevaciones laterales colgado", TargetTime = "4 series x 8 reps/lado", Details = "Subir caderas lateralmente en barra vertical.", RequirementToNext = "8 reps controladas" },
+                    new SkillPhase { Name = "Tuck Human Flag", TargetTime = "10-15s", Details = "Rodillas recogidas hacia el pecho en horizontal.", RequirementToNext = "15s estables" },
+                    new SkillPhase { Name = "Straddle Human Flag", TargetTime = "6-10s", Details = "Piernas abiertas en V para reducir el brazo de palanca lateral.", RequirementToNext = "8s sin perder altura" },
+                    new SkillPhase { Name = "Full Human Flag", TargetTime = "5-8s", Details = "Línea recta perfecta de pies a cabeza paralela al piso.", RequirementToNext = "5s con ambos lados" }
+                },
+                RoutineItems = new()
+                {
+                    new StaticRoutineItem { Order = "1", ExerciseName = "Human Flag Holds (Straddle o Full)", Volume = "5 series x 4-6 seg/lado", Rir = "RIR 1-2", Rest = "120 seg", FocusCue = "Brazo inferior empuja el poste alejando el torso; brazo superior tira fuertemente." },
+                    new StaticRoutineItem { Order = "2", ExerciseName = "Human Flag Raises (desde abajo hasta horizontal)", Volume = "4 series x 4 reps/lado", Rir = "RIR 2", Rest = "90 seg", FocusCue = "Subir sin impulso pateando con las piernas." },
+                    new StaticRoutineItem { Order = "3", ExerciseName = "Windshield Wipers en barra", Volume = "3 series x 10 reps", Rir = "RIR 2", Rest = "60 seg", FocusCue = "Fuerza rotacional de oblicuos." }
+                }
+            },
+
+            // 7. IRON CROSS
+            new StaticSkill
+            {
+                Id = "iron-cross",
+                Name = "Iron Cross (Cruz de Hierro en Anillas)",
+                Icon = "✝️",
+                Category = "Isométrico Gimnástico",
+                DifficultyBadge = "Nivel Dios",
+                Description = "Sostenerse en anillas con los brazos abiertos en línea recta horizontal a 90° respecto al torso mediante aducción extrema de brazos.",
+                Prerequisites = "Soporte en anillas RTO de 45 segundos, 15 fondos en anillas con rotación externa profunda, tendones de codo adaptados.",
+                BiomechanicsCue = "El momento de inercia es máximo en los hombros. La fuerza de aducción frontal requiere al dorsal ancho y pectoral en su máxima contracción.",
+                TendonCaution = "Carga gigantesca en la cara medial del codo. Requiere entrenamiento progresivo obligatorio con bandas o poleas durante meses.",
+                Phases = new()
+                {
+                    new SkillPhase { Name = "Cross con Soporte de Pies", TargetTime = "15-20s", Details = "Apoyar la punta de los pies en un cajón reduciendo el 40% de carga.", RequirementToNext = "20s estables" },
+                    new SkillPhase { Name = "Banded Iron Cross", TargetTime = "10-12s", Details = "Banda elástica en los pies o cadera.", RequirementToNext = "Reducir grosor de la banda" },
+                    new SkillPhase { Name = "Cross Negatives", TargetTime = "4 series x 2 reps (5s)", Details = "Bajar desde soporte hasta la cruz en 5 segundos lentos.", RequirementToNext = "Descenso impecable" },
+                    new SkillPhase { Name = "Full Iron Cross", TargetTime = "3-5s", Details = "Retención horizontal perfecta sin flexionar codos.", RequirementToNext = "3s sin temblores" }
+                },
+                RoutineItems = new()
+                {
+                    new StaticRoutineItem { Order = "1", ExerciseName = "Iron Cross Asistido con Banda / Polea", Volume = "5 series x 6-8 seg", Rir = "RIR 1-2", Rest = "150 seg", FocusCue = "Codos 100% bloqueados, muñecas apoyadas firmemente sobre las anillas." },
+                    new StaticRoutineItem { Order = "2", ExerciseName = "Negativas de Iron Cross (desde soporte)", Volume = "4 series x 2 reps (5s bajada)", Rir = "RIR 1", Rest = "120 seg", FocusCue = "Resistir la apertura lateral sin permitir que los hombros se eleven." },
+                    new StaticRoutineItem { Order = "3", ExerciseName = "Zanetti Curls / Dumbbell Supine Raise", Volume = "3 series x 8 reps", Rir = "RIR 3", Rest = "75 seg", FocusCue = "Acondicionamiento del tendón distal del bíceps." }
+                }
+            },
+
+            // 8. VICTORIAN CROSS & MANNA
+            new StaticSkill
+            {
+                Id = "manna-victorian",
+                Name = "Victorian Cross & Manna",
+                Icon = "👑",
+                Category = "Isométrico de Élite",
+                DifficultyBadge = "Élite Legendario",
+                Description = "Retenciones gimnásticas extremas: Manna (cuerpo horizontal sobre los brazos extendidos) y Victorian (cuerpo horizontal por debajo en anillas).",
+                Prerequisites = "L-Sit de 30 segundos, V-Sit profundo, extrema flexibilidad activa de isquiotibiales y hombros.",
+                BiomechanicsCue = "En el Manna, la compresión de flexores de cadera y la depresión y extensión de hombros eleva el centro de masas sobre las manos.",
+                TendonCaution = "Riesgo de hiperextensión descontrolada en hombros y muñecas si no se trabaja la movilidad escapular.",
+                Phases = new()
+                {
+                    new SkillPhase { Name = "L-Sit en Suelo", TargetTime = "25-30s", Details = "Piernas paralelas a 90° con depresión escapular.", RequirementToNext = "30s" },
+                    new SkillPhase { Name = "Straddle V-Sit", TargetTime = "15-20s", Details = "Piernas abiertas elevadas a 45° por encima de la horizontal.", RequirementToNext = "20s" },
+                    new SkillPhase { Name = "V-Sit Cerrado Vertical", TargetTime = "10-15s", Details = "Piernas apuntando hacia arriba casi pegadas al torso.", RequirementToNext = "15s" },
+                    new SkillPhase { Name = "Manna Completo", TargetTime = "3-5s", Details = "Caderas proyectadas al frente y cuerpo paralelo al suelo por encima de los brazos.", RequirementToNext = "Retención estricta" }
+                },
+                RoutineItems = new()
+                {
+                    new StaticRoutineItem { Order = "1", ExerciseName = "V-Sit to Manna Holds en Paralelas", Volume = "5 series x 6-8 seg", Rir = "RIR 1-2", Rest = "120 seg", FocusCue = "Empujar caderas hacia adelante con tríceps y deltoides posterior activos." },
+                    new StaticRoutineItem { Order = "2", ExerciseName = "Elevaciones de compresión sentado (Pike Compressions)", Volume = "4 series x 10 reps", Rir = "RIR 2", Rest = "60 seg", FocusCue = "Levantar piernas rectas sin despegar las manos del piso." },
+                    new StaticRoutineItem { Order = "3", ExerciseName = "Extensiones de hombro en suelo con soporte", Volume = "3 series x 20 seg", Rir = "RIR 2", Rest = "60 seg", FocusCue = "Apertura y movilidad torácica." }
+                }
+            }
+        };
+    }
+}

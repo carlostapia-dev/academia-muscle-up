@@ -1,0 +1,80 @@
+.navbar-toggler {
+    background-color: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.top-row {
+    height: 4rem;
+    background-color: #0b1120;
+    border-bottom: 1px solid #1e293b;
+}
+
+.navbar-brand {
+    font-size: 1.15rem;
+    letter-spacing: -0.01em;
+}
+
+.brand-badge {
+    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    box-shadow: 0 0 12px rgba(249, 115, 22, 0.4);
+}
+
+.nav-item {
+    padding-bottom: 0.35rem;
+}
+
+.nav-item ::deep a {
+    color: #94a3b8;
+    border-radius: 10px;
+    min-height: 2.6rem;
+    display: flex;
+    align-items: center;
+    line-height: 1.35;
+    padding: 0.55rem 0.95rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: all 0.2s ease;
+}
+
+.nav-item ::deep a.active {
+    background: linear-gradient(90deg, rgba(249, 115, 22, 0.2) 0%, rgba(249, 115, 22, 0.05) 100%);
+    color: #f97316;
+    border-left: 3px solid #f97316;
+    font-weight: 700;
+}
+
+.nav-item ::deep a:hover:not(.active) {
+    background-color: rgba(255, 255, 255, 0.04);
+    color: #f8fafc;
+}
+
+.nav-scrollable {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-top: 0.75rem;
+    padding-bottom: 1.5rem;
+}
+
+@media (min-width: 641px) {
+    .navbar-toggler {
+        display: none;
+    }
+
+    .collapse {
+        display: block;
+    }
+
+    .nav-scrollable {
+        height: calc(100vh - 4rem);
+        overflow-y: auto;
+    }
+}

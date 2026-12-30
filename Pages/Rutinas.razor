@@ -1,0 +1,786 @@
+@page "/rutinas"
+@using System.Text.Json.Serialization
+@inject CalisthenicsDataService DataService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Rutinas y registro de entrenamiento | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="text-white mb-1"><i class="bi bi-clipboard2-pulse text-warning me-2"></i>Rutinas, Creador & Logbook</h2>
+            <p class="text-secondary small mb-0">Entrena con programas de desbloqueo, diseña tus propias rutinas y registra tu historial de sesiones.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-cali-outline" @onclick='() => Navigation.NavigateTo("temporizador")'>
+                <i class="bi bi-stopwatch me-1"></i> Abrir Temporizador
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs Principales -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <button class="btn @(mainTab == MainTabType.Desbloqueos ? "btn-cali" : "btn-cali-outline")"
+            @onclick="() => mainTab = MainTabType.Desbloqueos"
+            data-analytics-event="feature_click" data-analytics-key="routine.catalog">
+        <i class="bi bi-trophy-fill me-1"></i> Rutinas de Desbloqueo (@allRoutines.Count)
+    </button>
+    <button class="btn @(mainTab == MainTabType.Creador ? "btn-cali" : "btn-cali-outline")"
+            @onclick="() => mainTab = MainTabType.Creador"
+            data-analytics-event="feature_click" data-analytics-key="routine.builder">
+        <i class="bi bi-plus-circle-fill me-1"></i> Creador de Rutinas Propias
+    </button>
+    <button class="btn @(mainTab == MainTabType.Historial ? "btn-cali" : "btn-cali-outline")"
+            @onclick="() => mainTab = MainTabType.Historial"
+            data-analytics-event="feature_click" data-analytics-key="routine.history">
+        <i class="bi bi-journal-bookmark-fill me-1"></i> Historial de Sesiones (@workoutLogs.Count)
+    </button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(pageMessage))
+{
+    <div class="alert @(pageMessageIsError ? "alert-danger" : "alert-info") py-2 small" role="status">
+        @pageMessage
+    </div>
+}
+
+@if (mainTab == MainTabType.Desbloqueos)
+{
+    <p class="text-secondary small mb-3">
+        Elige una tarjeta para ver los ejercicios. Marca cada serie mientras entrenas y guarda la sesión al terminar.
+    </p>
+
+    <!-- Category Filters -->
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <button class="btn btn-sm @(selectedFilter == "Todos" ? "btn-warning" : "btn-outline-secondary")"
+                @onclick='() => SetFilter("Todos")'>
+            Todos (@allRoutines.Count)
+        </button>
+        <button class="btn btn-sm @(selectedFilter == "Estáticos" ? "btn-warning" : "btn-outline-secondary")"
+                @onclick='() => SetFilter("Estáticos")'>
+            <i class="bi bi-lightning-charge me-1"></i> Estáticos
+        </button>
+        <button class="btn btn-sm @(selectedFilter == "Potencia" ? "btn-warning" : "btn-outline-secondary")"
+                @onclick='() => SetFilter("Potencia")'>
+            <i class="bi bi-fire me-1"></i> Potencia
+        </button>
+        <button class="btn btn-sm @(selectedFilter == "Lastre" ? "btn-warning" : "btn-outline-secondary")"
+                @onclick='() => SetFilter("Lastre")'>
+            <i class="bi bi-shield-shaded me-1"></i> Lastre
+        </button>
+        <button class="btn btn-sm @(selectedFilter == "Pino" ? "btn-warning" : "btn-outline-secondary")"
+                @onclick='() => SetFilter("Pino")'>
+            <i class="bi bi-compass me-1"></i> Pino
+        </button>
+        <button class="btn btn-sm @(selectedFilter == "Cimientos" ? "btn-warning" : "btn-outline-secondary")"
+                @onclick='() => SetFilter("Cimientos")'>
+            <i class="bi bi-seedling me-1"></i> Cimientos
+        </button>
+        @if (allRoutines.Any(routine => routine.CategoryTag == "Personalizadas"))
+        {
+            <button class="btn btn-sm @(selectedFilter == "Personalizadas" ? "btn-warning" : "btn-outline-secondary")"
+                    @onclick='() => SetFilter("Personalizadas")'>
+                <i class="bi bi-star me-1"></i> Personalizadas (@allRoutines.Count(routine => routine.CategoryTag == "Personalizadas"))
+            </button>
+        }
+    </div>
+
+    <!-- Routine Selector Grid -->
+    <div class="row g-2 mb-4">
+        @foreach (var routine in filteredRoutines)
+        {
+            var isSelected = selectedRoutine.Id == routine.Id;
+            <div class="col-md-6 col-lg-4">
+                <button type="button"
+                        class="routine-option p-3 rounded-3 h-100 @(isSelected ? "border-warning bg-warning bg-opacity-10" : "bg-dark border-secondary")"
+                        aria-pressed="@(isSelected ? "true" : "false")"
+                        data-analytics-event="feature_click" data-analytics-key="routine.select"
+                        @onclick="() => OpenRoutine(routine)">
+                    <span class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fs-4">@routine.Icon</span>
+                        <span class="badge @GetBadgeClass(routine.Level)">@routine.Level</span>
+                    </span>
+                    <span class="h6 d-block text-white mb-1 fw-bold">@routine.Title</span>
+                    <span class="small text-secondary text-truncate d-block mb-2">@routine.Subtitle</span>
+                    <span class="d-flex justify-content-between text-muted" style="font-size: 0.75rem;">
+                        <span><i class="bi bi-clock me-1"></i>@routine.EstimatedDuration</span>
+                        <span><i class="bi bi-list-task me-1"></i>@routine.Exercises.Count ejercicios</span>
+                    </span>
+                    <span class="d-flex justify-content-between align-items-center mt-2">
+                        <span class="small text-warning fw-bold">@(isSelected ? "Rutina seleccionada" : "Ver rutina")</span>
+                        <i class="bi bi-arrow-down-circle text-warning" aria-hidden="true"></i>
+                    </span>
+                </button>
+            </div>
+        }
+    </div>
+
+    <!-- Active Routine Workout Session Panel -->
+    @if (selectedRoutine != null)
+    {
+        <div id="selected-routine" tabindex="-1" class="cali-card mb-4 border-warning">
+            <div class="row align-items-center mb-3">
+                <div class="col-lg-8">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="badge @GetBadgeClass(selectedRoutine.Level)">@selectedRoutine.Level</span>
+                        <span class="badge-category">@selectedRoutine.CategoryTag</span>
+                        <span class="text-secondary small"><i class="bi bi-clock me-1"></i>@selectedRoutine.EstimatedDuration aprox.</span>
+                    </div>
+                    <h3 class="text-white mb-1">
+                        <span class="me-2">@selectedRoutine.Icon</span>@selectedRoutine.Title
+                    </h3>
+                    <p class="text-secondary mb-2">@selectedRoutine.Subtitle</p>
+                    <div class="small text-warning mb-1"><i class="bi bi-flag-fill me-1"></i><strong>Objetivo:</strong> @selectedRoutine.Goal</div>
+                    @if (!string.IsNullOrEmpty(selectedRoutine.Prerequisites))
+                    {
+                        <div class="small text-info"><i class="bi bi-shield-check me-1"></i><strong>Requisitos:</strong> @selectedRoutine.Prerequisites</div>
+                    }
+                </div>
+                <div class="col-lg-4 text-lg-end mt-3 mt-lg-0 d-flex flex-column gap-2">
+                    <button class="btn btn-success btn-sm" @onclick="LogCurrentSession"
+                            data-analytics-event="feature_click" data-analytics-key="routine.save_session">
+                        <i class="bi bi-check-circle-fill me-1"></i> Guardar en Historial
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm" @onclick="ResetCurrentRoutine">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reiniciar Series
+                    </button>
+                </div>
+            </div>
+
+            <!-- Progress bar -->
+            <div class="p-3 rounded-3 mb-4" style="background: rgba(0,0,0,0.25); border: 1px solid #1e293b;">
+                <div class="d-flex justify-content-between text-white small mb-2">
+                    <span>Progreso de la sesión</span>
+                    <span class="fw-bold text-warning">@completedSetsTotal / @totalSetsInRoutine series (@progressPercentage%)</span>
+                </div>
+                <div class="progress" style="height: 10px; background-color: #1e293b;">
+                    <div class="progress-bar bg-warning progress-bar-striped progress-bar-animated"
+                         role="progressbar"
+                         style="width: @(progressPercentage)%">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Exercises in this routine -->
+            <h5 class="text-white mb-3"><i class="bi bi-list-check text-info me-2"></i>Ejercicios Programados de la Sesión</h5>
+
+            <div class="row g-3">
+                @for (int i = 0; i < selectedRoutine.Exercises.Count; i++)
+                {
+                    var ex = selectedRoutine.Exercises[i];
+                    var exerciseIndex = i;
+                    <div class="col-12">
+                        <div class="cali-card-elevated">
+                            <div class="row align-items-center">
+                                <div class="col-md-6 mb-2 mb-md-0">
+                                    <h6 class="text-white mb-1">@(exerciseIndex + 1). @ex.ExerciseName</h6>
+                                    <div class="small text-muted mb-1">
+                                        <span class="text-info me-2"><i class="bi bi-repeat me-1"></i>@ex.RepsOrDuration</span>
+                                        <span class="text-secondary me-2"><i class="bi bi-pause-circle me-1"></i>Descanso: @ex.RestSeconds s</span>
+                                        <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50">@ex.RirRecommendation</span>
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(ex.Notes))
+                                    {
+                                        <div class="small text-secondary fst-italic">@ex.Notes</div>
+                                    }
+                                </div>
+
+                                <div class="col-md-6 text-md-end">
+                                    <div class="d-inline-flex flex-wrap align-items-center gap-2">
+                                        <span class="small text-secondary me-2">Marcar Series:</span>
+                                        @for (int s = 0; s < ex.Sets; s++)
+                                        {
+                                            var setIndex = s;
+                                            var isDone = ex.CompletedSets != null && ex.CompletedSets.Length > setIndex && ex.CompletedSets[setIndex];
+                                            <button type="button"
+                                                    class="set-checkbox @(isDone ? "completed" : "")"
+                                                    aria-label="Serie @(setIndex + 1) de @ex.ExerciseName"
+                                                    aria-pressed="@isDone"
+                                                    @onclick="() => ToggleSet(exerciseIndex, setIndex)">
+                                                @if (isDone)
+                                                {
+                                                    <i class="bi bi-check-lg"></i>
+                                                }
+                                                else
+                                                {
+                                                    <span style="font-size: 0.8rem; font-weight: 700;">@(setIndex + 1)</span>
+                                                }
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+else if (mainTab == MainTabType.Creador)
+{
+    <!-- CREADOR DE RUTINAS PROPIAS -->
+    <div class="cali-card mb-4 border-info">
+        <h4 class="text-white mb-2"><i class="bi bi-pencil-square text-info me-2"></i>Diseña tu Rutina Personalizada</h4>
+        <p class="text-secondary small mb-4">Elige ejercicios de la biblioteca, configura series, repeticiones y guárdala en tu colección personal.</p>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <label class="form-label text-light small fw-bold">Nombre de la Rutina:</label>
+                <input type="text" class="form-control cali-input" placeholder="Ej. Mi Rutina Híbrida de Front & Fondos" @bind="newRoutineTitle" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-light small fw-bold">Nivel:</label>
+                <select class="form-select cali-select" @bind="newRoutineLevel">
+                    <option value="Principiante">Principiante</option>
+                    <option value="Intermedio">Intermedio</option>
+                    <option value="Avanzado">Avanzado</option>
+                    <option value="Elite">Élite</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-light small fw-bold">Duración Estimada:</label>
+                <input type="text" class="form-control cali-input" placeholder="Ej. 45 min" @bind="newRoutineDuration" />
+            </div>
+            <div class="col-12">
+                <label class="form-label text-light small fw-bold">Objetivo de la Rutina:</label>
+                <input type="text" class="form-control cali-input" placeholder="Ej. Ganar fuerza de tirón y compresión escapular" @bind="newRoutineGoal" />
+            </div>
+        </div>
+
+        <!-- Añadir ejercicios a la rutina en creación -->
+        <h5 class="text-white mb-3"><i class="bi bi-plus-circle text-warning me-2"></i>Agregar Ejercicios:</h5>
+        <div class="p-3 rounded-3 mb-4" style="background: rgba(15, 23, 42, 0.85); border: 1px solid #1e293b;">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="small text-secondary">Seleccionar Ejercicio de la Biblioteca:</label>
+                    <select class="form-select form-select-sm cali-select"
+                            value="@selectedExerciseToAddId"
+                            @onchange="OnExerciseSelected">
+                        <option value="">-- Elige un ejercicio --</option>
+                        @foreach (var exerciseGroup in DataService.GetExercises().GroupBy(exercise => exercise.Category))
+                        {
+                            <optgroup label="@GetExerciseCategoryName(exerciseGroup.Key)">
+                                @foreach (var ex in exerciseGroup)
+                                {
+                                    <option value="@ex.Id">@ex.Icon @ex.Name</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                    <div class="small text-secondary mt-1">Al elegir un ejercicio se carga su dosis sugerida; puedes editarla.</div>
+                </div>
+                <div class="col-md-2">
+                    <label class="small text-secondary">Series:</label>
+                    <input type="number" class="form-control form-control-sm cali-input" min="1" max="10" @bind="customSets" />
+                </div>
+                <div class="col-md-3">
+                    <label class="small text-secondary">Reps o Tiempo:</label>
+                    <input type="text" class="form-control form-control-sm cali-input" placeholder="Ej. 8 reps o 15 seg" @bind="customReps" />
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-sm btn-info w-100" @onclick="AddExerciseToCustomRoutine">
+                        <i class="bi bi-plus-lg me-1"></i> Añadir
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ejercicios agregados actualmente -->
+        <h6 class="text-white mb-2">Lista de ejercicios incluidos (@customExerciseList.Count):</h6>
+        @if (!customExerciseList.Any())
+        {
+            <div class="p-3 rounded-2 text-center text-secondary small border border-secondary mb-4">
+                Aún no has agregado ejercicios a esta rutina. Selecciona uno arriba y pulsa "Añadir".
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive mb-4">
+                <table class="table table-dark table-sm align-middle small mb-0">
+                    <thead>
+                        <tr class="text-secondary border-secondary">
+                            <th>#</th>
+                            <th>Ejercicio</th>
+                            <th>Series</th>
+                            <th>Reps/Seg</th>
+                            <th>Eliminar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < customExerciseList.Count; i++)
+                        {
+                            var idx = i;
+                            var itm = customExerciseList[i];
+                            <tr class="border-secondary">
+                                <td class="text-warning fw-bold">@(idx + 1)</td>
+                                <td class="text-white">@itm.ExerciseName</td>
+                                <td>@itm.Sets series</td>
+                                <td>@itm.RepsOrDuration</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-danger py-0 px-2" @onclick="() => customExerciseList.RemoveAt(idx)">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="d-flex justify-content-between">
+            <button class="btn btn-cali" @onclick="SaveCustomRoutine"
+                    data-analytics-event="feature_click" data-analytics-key="routine.save_custom">
+                <i class="bi bi-save me-1"></i> Guardar Rutina en Colección
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" @onclick="ResetCustomBuilder">
+                Limpiar Formulario
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <!-- LOGBOOK / HISTORIAL DE SESIONES -->
+    <div class="cali-card mb-4 border-success">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="text-white mb-0"><i class="bi bi-journal-bookmark-fill text-success me-2"></i>Historial de Sesiones Registradas</h4>
+                <p class="text-secondary small mb-0">Registro automático de tus sesiones completadas.</p>
+            </div>
+            @if (workoutLogs.Any())
+            {
+                <button class="btn btn-sm btn-outline-danger" @onclick="ClearLogs"
+                        data-analytics-event="feature_click" data-analytics-key="routine.clear_history">
+                    <i class="bi bi-trash3 me-1"></i> Vaciar Historial
+                </button>
+            }
+        </div>
+
+        @if (!workoutLogs.Any())
+        {
+            <div class="p-5 text-center">
+                <div class="fs-1 text-secondary mb-2">📋</div>
+                <h5 class="text-white">Sin registros de entrenamiento aún</h5>
+                <p class="text-secondary small">Completa cualquier rutina y pulsa el botón verde <strong>"Guardar en Historial"</strong> para registrar tu constancia.</p>
+                <button class="btn btn-sm btn-cali" @onclick="() => mainTab = MainTabType.Desbloqueos">Ir a Rutinas</button>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle small mb-0">
+                    <thead>
+                        <tr class="text-secondary border-secondary">
+                            <th>Fecha y Hora</th>
+                            <th>Rutina</th>
+                            <th>Series Realizadas</th>
+                            <th>Duración Aprox.</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var log in workoutLogs)
+                        {
+                            <tr class="border-secondary">
+                                <td class="text-light"><i class="bi bi-calendar3 me-1 text-warning"></i>@log.FormattedDate</td>
+                                <td class="text-white fw-bold">@log.RoutineTitle</td>
+                                <td>
+                                    <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50">
+                                        @log.CompletedSets@(log.TotalSets > 0 ? $"/{log.TotalSets}" : "") series
+                                    </span>
+                                </td>
+                                <td class="text-secondary">@log.Duration</td>
+                                <td>
+                                    @if (log.TotalSets == 0)
+                                    {
+                                        <span class="badge bg-secondary">Registrada</span>
+                                    }
+                                    else if (log.CompletedSets >= log.TotalSets)
+                                    {
+                                        <span class="badge bg-success"><i class="bi bi-check2 me-1"></i>Completa</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Parcial</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private enum MainTabType { Desbloqueos, Creador, Historial }
+    private MainTabType mainTab = MainTabType.Desbloqueos;
+
+    private List<WorkoutRoutine> allRoutines = new();
+    private string selectedFilter = "Todos";
+    private WorkoutRoutine selectedRoutine = new();
+
+    // Creador
+    private string newRoutineTitle = "";
+    private string newRoutineLevel = "Intermedio";
+    private string newRoutineDuration = "45 min";
+    private string newRoutineGoal = "";
+    private string selectedExerciseToAddId = "";
+    private int customSets = 4;
+    private string customReps = "";
+    private List<RoutineExercise> customExerciseList = new();
+    private string pageMessage = "";
+    private bool pageMessageIsError;
+
+    // Historial
+    public class WorkoutLogEntry
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+        [JsonPropertyName("routineId")]
+        public string RoutineId { get; set; } = "";
+        [JsonPropertyName("routineTitle")]
+        public string RoutineTitle { get; set; } = string.Empty;
+        [JsonPropertyName("completedSets")]
+        public int CompletedSets { get; set; }
+        [JsonPropertyName("totalSets")]
+        public int TotalSets { get; set; }
+        [JsonPropertyName("duration")]
+        public string Duration { get; set; } = "45 min";
+        [JsonPropertyName("exercises")]
+        public List<WorkoutSessionExercise> Exercises { get; set; } = new();
+        [JsonPropertyName("createdAt")]
+        public DateTimeOffset CreatedAt { get; set; }
+        [JsonIgnore]
+        public string FormattedDate => CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+    }
+
+    public class WorkoutSessionExercise
+    {
+        [JsonPropertyName("exerciseId")]
+        public string ExerciseId { get; set; } = "";
+        [JsonPropertyName("exerciseName")]
+        public string ExerciseName { get; set; } = "";
+        [JsonPropertyName("prescribedSets")]
+        public int PrescribedSets { get; set; }
+        [JsonPropertyName("completedSets")]
+        public int CompletedSets { get; set; }
+        [JsonPropertyName("dose")]
+        public string Dose { get; set; } = "";
+    }
+    private List<WorkoutLogEntry> workoutLogs = new();
+
+    private IEnumerable<WorkoutRoutine> filteredRoutines =>
+        selectedFilter == "Todos"
+            ? allRoutines
+            : allRoutines.Where(r => r.CategoryTag == selectedFilter);
+
+    protected override void OnInitialized()
+    {
+        allRoutines = DataService.GetRoutines().ToList();
+        if (allRoutines.Any())
+        {
+            SelectRoutine(allRoutines.First());
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadCustomRoutinesFromAccount();
+            await LoadLogsFromAccount();
+            StateHasChanged();
+        }
+    }
+
+    private void SetFilter(string filter)
+    {
+        selectedFilter = filter;
+        var first = filteredRoutines.FirstOrDefault();
+        if (first != null)
+        {
+            SelectRoutine(first);
+        }
+    }
+
+    private void SelectRoutine(WorkoutRoutine routine)
+    {
+        selectedRoutine = routine;
+        foreach (var ex in selectedRoutine.Exercises)
+        {
+            if (ex.CompletedSets == null || ex.CompletedSets.Length != ex.Sets)
+            {
+                ex.InitSets();
+            }
+        }
+    }
+
+    private async Task OpenRoutine(WorkoutRoutine routine)
+    {
+        SelectRoutine(routine);
+        await JS.InvokeVoidAsync("caliUi.scrollIntoView", "selected-routine");
+    }
+
+    private void ToggleSet(int exerciseIndex, int setIndex)
+    {
+        var ex = selectedRoutine.Exercises[exerciseIndex];
+        if (ex.CompletedSets != null && setIndex < ex.CompletedSets.Length)
+        {
+            ex.CompletedSets[setIndex] = !ex.CompletedSets[setIndex];
+        }
+    }
+
+    private void ResetCurrentRoutine()
+    {
+        foreach (var ex in selectedRoutine.Exercises)
+        {
+            ex.InitSets();
+        }
+    }
+
+    private int totalSetsInRoutine => selectedRoutine.Exercises?.Sum(e => e.Sets) ?? 0;
+
+    private int completedSetsTotal => selectedRoutine.Exercises?
+        .Sum(e => e.CompletedSets?.Count(c => c) ?? 0) ?? 0;
+
+    private int progressPercentage => totalSetsInRoutine > 0
+        ? (int)Math.Round((double)completedSetsTotal / totalSetsInRoutine * 100)
+        : 0;
+
+    // Creador actions
+    private void AddExerciseToCustomRoutine()
+    {
+        if (string.IsNullOrWhiteSpace(selectedExerciseToAddId))
+        {
+            SetPageMessage("Selecciona un ejercicio antes de añadirlo.", true);
+            return;
+        }
+
+        if (customSets < 1 || customSets > 10)
+        {
+            SetPageMessage("Configura entre 1 y 10 series para cada ejercicio.", true);
+            return;
+        }
+
+        var match = DataService.GetExercises().FirstOrDefault(e => e.Id == selectedExerciseToAddId);
+        if (match == null)
+        {
+            SetPageMessage("No se encontró el ejercicio seleccionado. Elige otro de la biblioteca.", true);
+            return;
+        }
+
+        customExerciseList.Add(new RoutineExercise
+        {
+            ExerciseId = match.Id,
+            ExerciseName = match.Name,
+            Sets = customSets,
+            RepsOrDuration = string.IsNullOrWhiteSpace(customReps) ? match.RecommendedDose : customReps.Trim(),
+            RestSeconds = 90,
+            Notes = match.Description
+        });
+        selectedExerciseToAddId = "";
+        customReps = "";
+        SetPageMessage($"{match.Name} añadido a la rutina.", false);
+    }
+
+    private async Task SaveCustomRoutine()
+    {
+        if (string.IsNullOrWhiteSpace(newRoutineTitle))
+        {
+            SetPageMessage("Escribe un nombre para la rutina antes de guardarla.", true);
+            return;
+        }
+
+        if (!customExerciseList.Any())
+        {
+            SetPageMessage("Añade al menos un ejercicio antes de guardar la rutina.", true);
+            return;
+        }
+
+        var custom = new WorkoutRoutine
+        {
+            Id = "custom-" + Guid.NewGuid().ToString("N").Substring(0, 6),
+            Title = newRoutineTitle.Trim(),
+            Subtitle = "Rutina creada a medida por ti",
+            Goal = string.IsNullOrWhiteSpace(newRoutineGoal) ? "Entrenamiento personalizado" : newRoutineGoal.Trim(),
+            Level = Enum.TryParse<DifficultyLevel>(newRoutineLevel, out var lvl) ? lvl : DifficultyLevel.Intermedio,
+            CategoryTag = "Personalizadas",
+            EstimatedDuration = string.IsNullOrWhiteSpace(newRoutineDuration) ? "45 min" : newRoutineDuration.Trim(),
+            Icon = "⭐",
+            Exercises = new List<RoutineExercise>(customExerciseList)
+        };
+
+        try
+        {
+            await JS.InvokeVoidAsync("caliSupabase.saveCustomRoutine", custom);
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            SetPageMessage("No se pudo guardar la rutina en tu cuenta. Intenta de nuevo. " + ex.Message, true);
+            return;
+        }
+
+        allRoutines.Insert(0, custom);
+        SelectRoutine(custom);
+        selectedFilter = "Personalizadas";
+        mainTab = MainTabType.Desbloqueos;
+        ResetCustomBuilder();
+        SetPageMessage("Rutina guardada en tu cuenta y añadida a tu colección.", false);
+    }
+
+    private void ResetCustomBuilder()
+    {
+        newRoutineTitle = "";
+        newRoutineGoal = "";
+        newRoutineDuration = "45 min";
+        customExerciseList.Clear();
+        selectedExerciseToAddId = "";
+        customReps = "";
+    }
+
+    // Historial / Logs
+    private async Task LogCurrentSession()
+    {
+        if (selectedRoutine != null)
+        {
+            if (completedSetsTotal == 0)
+            {
+                SetPageMessage("Marca al menos una serie antes de guardar la sesión.", true);
+                return;
+            }
+
+            try
+            {
+                var log = await JS.InvokeAsync<WorkoutLogEntry>("caliSupabase.saveTrainingSession", new
+                {
+                    routineId = selectedRoutine.Id,
+                    routineTitle = selectedRoutine.Title,
+                    completedSets = completedSetsTotal,
+                    totalSets = totalSetsInRoutine,
+                    duration = selectedRoutine.EstimatedDuration,
+                    exercises = selectedRoutine.Exercises.Select(exercise => new WorkoutSessionExercise
+                    {
+                        ExerciseId = exercise.ExerciseId,
+                        ExerciseName = exercise.ExerciseName,
+                        PrescribedSets = exercise.Sets,
+                        CompletedSets = exercise.CompletedSets?.Count(completed => completed) ?? 0,
+                        Dose = exercise.RepsOrDuration
+                    }).ToList()
+                });
+                workoutLogs.Insert(0, log);
+                mainTab = MainTabType.Historial;
+                SetPageMessage("Sesión guardada en tu historial privado.", false);
+            }
+            catch (JSException ex)
+            {
+                Console.Error.WriteLine(ex);
+                SetPageMessage("No se pudo guardar la sesión en tu cuenta. Tus series siguen marcadas; vuelve a intentarlo. " + ex.Message, true);
+            }
+        }
+    }
+
+    private async Task ClearLogs()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("caliSupabase.deleteTrainingSessions");
+            workoutLogs.Clear();
+            SetPageMessage("Historial eliminado de tu cuenta.", false);
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            SetPageMessage("No se pudo eliminar el historial de tu cuenta. " + ex.Message, true);
+        }
+    }
+
+    private async Task LoadCustomRoutinesFromAccount()
+    {
+        try
+        {
+            var loaded = await JS.InvokeAsync<List<WorkoutRoutine>>("caliSupabase.loadCustomRoutines");
+            foreach (var routine in loaded)
+            {
+                foreach (var exercise in routine.Exercises)
+                {
+                    if (exercise.CompletedSets == null || exercise.CompletedSets.Length != exercise.Sets)
+                    {
+                        exercise.InitSets();
+                    }
+                }
+                if (!allRoutines.Any(existing => existing.Id == routine.Id))
+                {
+                    allRoutines.Insert(0, routine);
+                }
+            }
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            SetPageMessage("No se pudieron cargar tus rutinas guardadas en la cuenta. " + ex.Message, true);
+        }
+    }
+
+    private async Task LoadLogsFromAccount()
+    {
+        try
+        {
+            workoutLogs = await JS.InvokeAsync<List<WorkoutLogEntry>>("caliSupabase.loadTrainingSessions");
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            SetPageMessage("No se pudo cargar el historial de tu cuenta. " + ex.Message, true);
+        }
+    }
+
+    private void OnExerciseSelected(ChangeEventArgs args)
+    {
+        selectedExerciseToAddId = args.Value?.ToString() ?? "";
+        var exercise = DataService.GetExercises().FirstOrDefault(item => item.Id == selectedExerciseToAddId);
+        if (exercise != null)
+        {
+            customSets = exercise.RecommendedSets;
+            customReps = exercise.RecommendedDose;
+            pageMessage = "";
+        }
+    }
+
+    private static string GetExerciseCategoryName(ExerciseCategory category) => category switch
+    {
+        ExerciseCategory.Estaticos => "Estáticos",
+        ExerciseCategory.Basicos => "Básicos",
+        ExerciseCategory.StreetLifting => "Street Lifting",
+        ExerciseCategory.Freestyle => "Freestyle",
+        ExerciseCategory.Empuje => "Empuje",
+        ExerciseCategory.Traccion => "Tracción",
+        ExerciseCategory.Piernas => "Piernas",
+        ExerciseCategory.Core => "Core",
+        ExerciseCategory.Movilidad => "Movilidad",
+        ExerciseCategory.Yoga => "Yoga",
+        ExerciseCategory.Flexibilidad => "Flexibilidad",
+        _ => category.ToString()
+    };
+
+    private void SetPageMessage(string message, bool isError)
+    {
+        pageMessage = message;
+        pageMessageIsError = isError;
+    }
+
+    private string GetBadgeClass(DifficultyLevel level) => level switch
+    {
+        DifficultyLevel.Principiante => "badge-beginner",
+        DifficultyLevel.Intermedio => "badge-intermediate",
+        DifficultyLevel.Avanzado => "badge-advanced",
+        DifficultyLevel.Elite => "badge-elite",
+        _ => "badge-intermediate"
+    };
+}

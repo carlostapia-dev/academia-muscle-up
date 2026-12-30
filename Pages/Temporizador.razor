@@ -1,0 +1,322 @@
+@page "/temporizador"
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>Temporizador y cronómetro | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <h2 class="text-white mb-1"><i class="bi bi-stopwatch text-warning me-2"></i>Temporizador & Cronómetro</h2>
+    <p class="text-secondary small mb-0">Gestiona descansos estrictos, retenciones isométricas y ciclos HIIT con precisión.</p>
+</div>
+
+<!-- Tabs selector -->
+<div class="d-flex gap-2 mb-4">
+    <button class="btn @(activeTab == TimerTab.Descanso ? "btn-cali" : "btn-cali-outline")"
+            @onclick="() => SetTab(TimerTab.Descanso)">
+        <i class="bi bi-hourglass-split me-1"></i> Descanso entre Series
+    </button>
+    <button class="btn @(activeTab == TimerTab.Cronometro ? "btn-cali" : "btn-cali-outline")"
+            @onclick="() => SetTab(TimerTab.Cronometro)">
+        <i class="bi bi-stopwatch-fill me-1"></i> Cronómetro Libre
+    </button>
+    <button class="btn @(activeTab == TimerTab.Tabata ? "btn-cali" : "btn-cali-outline")"
+            @onclick="() => SetTab(TimerTab.Tabata)">
+        <i class="bi bi-lightning-fill me-1"></i> Modo HIIT / Tabata
+    </button>
+</div>
+
+@if (activeTab == TimerTab.Descanso)
+{
+    <!-- REST TIMER -->
+    <div class="cali-card text-center py-5">
+        <div class="text-uppercase small tracking-wider text-secondary mb-2">Cuenta Regresiva de Descanso</div>
+        <div class="timer-display mb-4 @(restSecondsRemaining <= 3 && restSecondsRemaining > 0 && isRestRunning ? "text-danger" : "")">
+            @FormatSeconds(restSecondsRemaining)
+        </div>
+
+        <!-- Quick preset buttons -->
+        <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+            <button class="btn btn-sm btn-cali-outline" @onclick="() => SetRestDuration(30)">30s</button>
+            <button class="btn btn-sm btn-cali-outline" @onclick="() => SetRestDuration(60)">60s</button>
+            <button class="btn btn-sm btn-cali-outline" @onclick="() => SetRestDuration(90)">90s</button>
+            <button class="btn btn-sm btn-cali-outline" @onclick="() => SetRestDuration(120)">2 min</button>
+            <button class="btn btn-sm btn-cali-outline" @onclick="() => SetRestDuration(180)">3 min</button>
+        </div>
+
+        <!-- Action Controls -->
+        <div class="d-flex justify-content-center gap-3">
+            @if (!isRestRunning)
+            {
+                <button class="btn btn-cali px-4 py-2 fs-5" @onclick="StartRestTimer">
+                    <i class="bi bi-play-fill me-1"></i> Iniciar
+                </button>
+            }
+            else
+            {
+                <button class="btn btn-warning px-4 py-2 fs-5" @onclick="PauseRestTimer">
+                    <i class="bi bi-pause-fill me-1"></i> Pausar
+                </button>
+            }
+            <button class="btn btn-cali-outline px-4 py-2" @onclick="ResetRestTimer">
+                <i class="bi bi-arrow-clockwise me-1"></i> Reiniciar
+            </button>
+            <button class="btn btn-cali-outline" @onclick="() => AddRestTime(15)">+15s</button>
+        </div>
+    </div>
+}
+else if (activeTab == TimerTab.Cronometro)
+{
+    <!-- STOPWATCH -->
+    <div class="cali-card text-center py-5">
+        <div class="text-uppercase small tracking-wider text-secondary mb-2">Cronómetro de Retención (Pino / Plancha / L-Sit)</div>
+        <div class="timer-display mb-4" style="color: #06b6d4; text-shadow: 0 0 20px rgba(6, 182, 212, 0.4);">
+            @FormatStopwatch(stopwatchElapsed)
+        </div>
+
+        <div class="d-flex justify-content-center gap-3 mb-4">
+            @if (!isStopwatchRunning)
+            {
+                <button class="btn btn-cali-cyan px-4 py-2 fs-5" @onclick="StartStopwatch">
+                    <i class="bi bi-play-fill me-1"></i> Iniciar
+                </button>
+            }
+            else
+            {
+                <button class="btn btn-warning px-4 py-2 fs-5" @onclick="PauseStopwatch">
+                    <i class="bi bi-pause-fill me-1"></i> Pausar
+                </button>
+                <button class="btn btn-cali-outline" @onclick="RecordLap">
+                    <i class="bi bi-flag me-1"></i> Vuelta
+                </button>
+            }
+            <button class="btn btn-cali-outline px-4 py-2" @onclick="ResetStopwatch">
+                <i class="bi bi-arrow-clockwise me-1"></i> Reiniciar
+            </button>
+        </div>
+
+        @if (stopwatchLaps.Any())
+        {
+            <div class="text-start mx-auto mt-4" style="max-width: 400px;">
+                <h6 class="text-white mb-2">Marcas Registradas:</h6>
+                <ul class="list-group list-group-flush rounded-3 border border-secondary">
+                    @for (int i = stopwatchLaps.Count - 1; i >= 0; i--)
+                    {
+                        <li class="list-group-item bg-dark text-white d-flex justify-content-between">
+                            <span>Marca #@(i + 1)</span>
+                            <span class="text-info fw-bold">@FormatStopwatch(stopwatchLaps[i])</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <!-- TABATA / HIIT -->
+    <div class="cali-card text-center py-4">
+        <div class="d-inline-block px-3 py-1 rounded-pill mb-3 @(isWorkPhase ? "bg-danger text-white" : "bg-success text-white")">
+            @(isWorkPhase ? "🔥 TRABAJO ALTO IMPACTO" : "🧘 DESCANSO ACTIVO")
+        </div>
+        <div class="timer-display mb-2" style="@(isWorkPhase ? "color: #ef4444;" : "color: #10b981;")">
+            @tabataSecondsRemaining s
+        </div>
+        <div class="text-secondary small mb-4">Ronda @currentRound de @totalRounds</div>
+
+        <div class="d-flex justify-content-center gap-3">
+            @if (!isTabataRunning)
+            {
+                <button class="btn btn-cali px-4 py-2" @onclick="StartTabata">
+                    <i class="bi bi-play-fill me-1"></i> Iniciar Tabata
+                </button>
+            }
+            else
+            {
+                <button class="btn btn-warning px-4 py-2" @onclick="PauseTabata">
+                    <i class="bi bi-pause-fill me-1"></i> Pausar
+                </button>
+            }
+            <button class="btn btn-cali-outline px-4 py-2" @onclick="ResetTabata">
+                <i class="bi bi-arrow-clockwise me-1"></i> Reiniciar
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    private enum TimerTab { Descanso, Cronometro, Tabata }
+    private TimerTab activeTab = TimerTab.Descanso;
+
+    private System.Threading.Timer? ticker;
+    private bool soundEnabled = true;
+
+    // Rest Timer
+    private int restDefault = 90;
+    private int restSecondsRemaining = 90;
+    private bool isRestRunning = false;
+
+    // Stopwatch
+    private TimeSpan stopwatchElapsed = TimeSpan.Zero;
+    private bool isStopwatchRunning = false;
+    private List<TimeSpan> stopwatchLaps = new();
+
+    // Tabata
+    private int workDuration = 20;
+    private int restDuration = 10;
+    private int totalRounds = 8;
+    private int currentRound = 1;
+    private bool isWorkPhase = true;
+    private int tabataSecondsRemaining = 20;
+    private bool isTabataRunning = false;
+
+    protected override void OnInitialized()
+    {
+        ticker = new System.Threading.Timer(OnTick, null, 1000, 1000);
+    }
+
+    private void SetTab(TimerTab tab)
+    {
+        activeTab = tab;
+    }
+
+    private void ToggleSound()
+    {
+        soundEnabled = !soundEnabled;
+    }
+
+    private async void TriggerSound(string type)
+    {
+        if (soundEnabled)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("playCalisthenicsSound", type);
+            }
+            catch { }
+        }
+    }
+
+    private void OnTick(object? state)
+    {
+        bool changed = false;
+
+        // Rest
+        if (isRestRunning && restSecondsRemaining > 0)
+        {
+            restSecondsRemaining--;
+            if (restSecondsRemaining <= 3 && restSecondsRemaining > 0)
+            {
+                TriggerSound("beep");
+            }
+            else if (restSecondsRemaining == 0)
+            {
+                TriggerSound("finish");
+                isRestRunning = false;
+            }
+            changed = true;
+        }
+
+        // Stopwatch
+        if (isStopwatchRunning)
+        {
+            stopwatchElapsed = stopwatchElapsed.Add(TimeSpan.FromSeconds(1));
+            changed = true;
+        }
+
+        // Tabata
+        if (isTabataRunning)
+        {
+            tabataSecondsRemaining--;
+            if (tabataSecondsRemaining <= 3 && tabataSecondsRemaining > 0)
+            {
+                TriggerSound("beep");
+            }
+            else if (tabataSecondsRemaining <= 0)
+            {
+                TriggerSound("finish");
+                if (isWorkPhase)
+                {
+                    isWorkPhase = false;
+                    tabataSecondsRemaining = restDuration;
+                }
+                else
+                {
+                    if (currentRound < totalRounds)
+                    {
+                        currentRound++;
+                        isWorkPhase = true;
+                        tabataSecondsRemaining = workDuration;
+                    }
+                    else
+                    {
+                        isTabataRunning = false;
+                    }
+                }
+            }
+            changed = true;
+        }
+
+        if (changed)
+        {
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    // Rest controls
+    private void StartRestTimer() => isRestRunning = true;
+    private void PauseRestTimer() => isRestRunning = false;
+    private void ResetRestTimer()
+    {
+        isRestRunning = false;
+        restSecondsRemaining = restDefault;
+    }
+    private void SetRestDuration(int seconds)
+    {
+        restDefault = seconds;
+        restSecondsRemaining = seconds;
+        isRestRunning = false;
+    }
+    private void AddRestTime(int seconds) => restSecondsRemaining += seconds;
+
+    // Stopwatch controls
+    private void StartStopwatch() => isStopwatchRunning = true;
+    private void PauseStopwatch() => isStopwatchRunning = false;
+    private void ResetStopwatch()
+    {
+        isStopwatchRunning = false;
+        stopwatchElapsed = TimeSpan.Zero;
+        stopwatchLaps.Clear();
+    }
+    private void RecordLap()
+    {
+        stopwatchLaps.Add(stopwatchElapsed);
+    }
+
+    // Tabata controls
+    private void StartTabata() => isTabataRunning = true;
+    private void PauseTabata() => isTabataRunning = false;
+    private void ResetTabata()
+    {
+        isTabataRunning = false;
+        currentRound = 1;
+        isWorkPhase = true;
+        tabataSecondsRemaining = workDuration;
+    }
+
+    private string FormatSeconds(int totalSec)
+    {
+        int min = totalSec / 60;
+        int sec = totalSec % 60;
+        return $"{min:00}:{sec:00}";
+    }
+
+    private string FormatStopwatch(TimeSpan ts)
+    {
+        return $"{(int)ts.TotalMinutes:00}:{ts.Seconds:00}";
+    }
+
+    public void Dispose()
+    {
+        ticker?.Dispose();
+    }
+}

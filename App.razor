@@ -1,0 +1,17 @@
+﻿<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <PageTitle>Página no encontrada | Academia Muscle Up</PageTitle>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <div class="cali-card text-center py-5" role="alert">
+                <div class="display-4 text-warning mb-3">404</div>
+                <h1 class="text-white mb-2">Página no encontrada</h1>
+                <p class="text-secondary mb-4">La dirección no corresponde a ninguna sección de Academia Muscle Up.</p>
+                <a class="btn btn-cali" href="">Volver al dashboard</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

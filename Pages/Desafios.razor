@@ -1,0 +1,309 @@
+@page "/desafios"
+@using System.Text.Json.Serialization
+@inject IJSRuntime JS
+
+<PageTitle>Desafíos y progresiones | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <h2 class="text-white mb-1"><i class="bi bi-trophy-fill text-warning me-2"></i>Desafíos & Desbloqueos</h2>
+    <p class="text-secondary small mb-0">Completa hitos verificables y avanza por una ruta de habilidades. Tu progreso se sincroniza con tu cuenta.</p>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(storageError))
+{
+    <div class="alert alert-warning" role="status">@storageError</div>
+}
+
+<div class="row g-3 mb-4">
+    @foreach (var skill in skills)
+    {
+        var completedCount = skill.Stages.Count(s => completedStages.Contains(GetStageKey(skill.Id, s.Id)));
+        var percentage = skill.Stages.Count == 0 ? 0 : (int)Math.Round(completedCount * 100d / skill.Stages.Count);
+        <div class="col-md-6 col-xl-4">
+            <div class="cali-card h-100 @(!skillUnlocked(skill) ? "opacity-75" : "")">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fs-2">@skill.Icon</span>
+                    <span class="badge @GetLevelBadge(skill.Level)">@skill.Level</span>
+                </div>
+                <h5 class="text-white mb-1">@skill.Name</h5>
+                <p class="text-secondary small mb-3">@skill.Prerequisite</p>
+                <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-secondary">Progreso</span>
+                    <strong class="text-warning">@completedCount/@skill.Stages.Count</strong>
+                </div>
+                <div class="progress mb-3" style="height: 8px; background:#1e293b;">
+                    <div class="progress-bar @(percentage == 100 ? "bg-success" : "bg-warning")" style="width:@percentage%"></div>
+                </div>
+                @if (percentage == 100)
+                {
+                    <div class="text-success small fw-bold"><i class="bi bi-unlock-fill me-1"></i>Habilidad desbloqueada</div>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-cali-outline w-100" @onclick="() => OpenSkill(skill)"
+                            data-analytics-event="feature_click" data-analytics-key="progressions.open">
+                        Ver hoja de ruta
+                    </button>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@if (activeSkill != null)
+{
+    <div id="skill-roadmap" class="cali-card border-warning mb-4" tabindex="-1">
+        <div class="d-flex flex-wrap justify-content-between gap-3 mb-3">
+            <div>
+                <h4 id="skill-roadmap-title" class="text-white mb-1">@activeSkill.Icon @activeSkill.Name</h4>
+                <p class="text-secondary small mb-0">@activeSkill.Prerequisite</p>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" @onclick="CloseSkill">Cerrar</button>
+        </div>
+
+        <div class="row g-3">
+            @for (var i = 0; i < activeSkill.Stages.Count; i++)
+            {
+                var stage = activeSkill.Stages[i];
+                var stageKey = GetStageKey(activeSkill.Id, stage.Id);
+                var isDone = completedStages.Contains(stageKey);
+                var isLocked = i > 0 && !completedStages.Contains(GetStageKey(activeSkill.Id, activeSkill.Stages[i - 1].Id));
+                <div class="col-md-6">
+                    <div class="cali-card-elevated h-100 @(isLocked ? "opacity-50" : "")">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge @(isDone ? "bg-success" : "bg-dark border border-secondary")">Etapa @(i + 1)</span>
+                            <span class="small text-warning">@stage.Target</span>
+                        </div>
+                        <h6 class="text-white">@stage.Title</h6>
+                        <p class="text-secondary small mb-3">@stage.Requirement</p>
+                        <button class="btn btn-sm @(isDone ? "btn-success" : "btn-cali-outline") w-100"
+                                disabled="@isLocked"
+                                @onclick="() => ToggleStage(stageKey)">
+                            <i class="bi @(isDone ? "bi-check-circle-fill" : "bi-circle") me-1"></i>
+                            @(isDone ? "Completado" : isLocked ? "Bloqueado" : "Marcar como logrado")
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<div class="cali-card border-info">
+    <h5 class="text-white mb-3"><i class="bi bi-calendar-check text-info me-2"></i>Desafíos semanales</h5>
+    <div class="row g-3">
+        @foreach (var challenge in weeklyChallenges)
+        {
+            var done = completedChallenges.Contains(challenge.Id);
+            <div class="col-md-6 col-lg-3">
+                <div class="cali-card-elevated h-100">
+                    <div class="fs-3 mb-2">@challenge.Icon</div>
+                    <h6 class="text-white">@challenge.Title</h6>
+                    <p class="text-secondary small">@challenge.Requirement</p>
+                    <button class="btn btn-sm @(done ? "btn-success" : "btn-cali-outline") w-100"
+                            @onclick="() => ToggleChallenge(challenge.Id)">
+                        @(done ? "Desafío cumplido" : "Completar desafío")
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private HashSet<string> completedStages = new();
+    private HashSet<string> completedChallenges = new();
+    private SkillProgress? activeSkill;
+    private bool scrollToRoadmap;
+    private string storageError = "";
+    private readonly List<SkillProgress> skills = new()
+    {
+        Skill("planche", "Full Planche", "🦅", "Elite", "Solo con codos bloqueados y piernas juntas.", "Tuck Planche", "Advanced Tuck", "Straddle Planche", "Full Planche"),
+        Skill("maltese", "Maltese", "⚔️", "Elite", "Solo después de dominar soporte, planche y control articular.", "Maltese lean", "Maltese asistido", "Straddle Maltese", "Full Maltese"),
+        Skill("front-lever", "Front Lever", "📏", "Avanzado", "Extensión dorsal estricta con brazos rectos.", "Tuck Front Lever", "Advanced Tuck", "Straddle Lever", "Full Lever"),
+        Skill("back-lever", "Back Lever", "🔄", "Avanzado", "Movilidad posterior segura y brazos controlados.", "German Hang", "Tuck Back Lever", "Straddle Back Lever", "Full Back Lever"),
+        Skill("muscle-up", "Muscle-Up", "💥", "Avanzado", "Transición estricta sin impulso excesivo.", "Transición asistida", "Muscle-up alto", "Muscle-up barra", "Muscle-up lento"),
+        Skill("handstand", "Handstand", "🤸", "Intermedio", "Equilibrio libre sin apoyo prolongado.", "Pino de pared", "Pino con seguridad", "Pino libre 10s", "Pino libre 30s"),
+        Skill("hspu", "Handstand Push-Up", "⬆️", "Elite", "Empuje vertical estrictamente controlado.", "Pike Push-Up", "Wall HSPU", "Freestanding HSPU", "Deficit HSPU"),
+        Skill("lsit", "L-Sit", "🪑", "Intermedio", "Piernas paralelas al suelo con hombros deprimidos.", "Tuck L-Sit", "One-leg L-Sit", "L-Sit 10s", "L-Sit 30s"),
+        Skill("vsit", "V-Sit / Manna", "⚡", "Elite", "Compresión abdominal y piernas verticales.", "L-Sit sólido", "V-Sit asistido", "V-Sit 10s", "Manna"),
+        Skill("lastre", "Dominadas y fondos con lastre", "🏋️", "Avanzado", "Carga externa sin perder rango completo.", "Pull-up +5kg", "Dip +10kg", "OAPU asistido", "Marcas propias"),
+        Skill("dominadas", "Dominadas", "🧗", "Intermedio", "Barbilla sobre barra y control en la bajada.", "5 estrictas", "10 estrictas", "15 estrictas", "Dominada con lastre"),
+        Skill("flexiones", "Flexiones", "💪", "Principiante", "Pecho abajo con codos alrededor de 45°.", "10 estrictas", "20 estrictas", "40 estrictas", "Flexiones diamante")
+    };
+
+    private readonly List<ChallengeProgress> weeklyChallenges = new()
+    {
+        new() { Id="sets100", Icon="🔥", Title="100 series conscientes", Requirement="Completa 100 series marcadas en tus rutinas durante la semana." },
+        new() { Id="three-sessions", Icon="📅", Title="3 sesiones completas", Requirement="Entrena al menos 3 veces y registra las sesiones." },
+        new() { Id="hollow60", Icon="🍌", Title="60 segundos Hollow", Requirement="Acumula 60 segundos de Hollow Body en series controladas." },
+        new() { Id="mobility15", Icon="📐", Title="15 minutos de movilidad", Requirement="Realiza 15 minutos de movilidad de hombros o muñecas." }
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var currentWeek = GetIsoWeekKey(DateTime.Now);
+            try
+            {
+                var saved = await JS.InvokeAsync<ProgressionState?>("caliSupabase.loadAppState", "progressions");
+                if (saved != null)
+                {
+                    completedStages = saved.CompletedStages ?? new();
+                    completedChallenges = saved.ChallengeWeek == currentWeek
+                        ? saved.CompletedChallenges ?? new()
+                        : new();
+                }
+                if (saved == null || saved.ChallengeWeek != currentWeek)
+                {
+                    await SaveState();
+                }
+            }
+            catch (JSException ex)
+            {
+                Console.Error.WriteLine(ex);
+                storageError = "No se pudo cargar el progreso de tu cuenta. " + ex.Message;
+            }
+            StateHasChanged();
+        }
+
+        if (scrollToRoadmap)
+        {
+            scrollToRoadmap = false;
+            await JS.InvokeVoidAsync("caliUi.scrollIntoView", "skill-roadmap");
+        }
+    }
+
+    private static SkillProgress Skill(string id, string name, string icon, string level, string prerequisite, params string[] stageNames)
+    {
+        var stages = stageNames.Select((name, i) => new SkillStage
+        {
+            Id = $"s{i + 1}",
+            Title = name,
+            Target = i == stageNames.Length - 1 ? "Objetivo final" : $"Puerta {(i + 1)}",
+            Requirement = i == stageNames.Length - 1
+                ? $"Logra una marca limpia de {name} y anótala en tu historial."
+                : $"Domina {name} con técnica estable antes de abrir la siguiente etapa."
+        }).ToList();
+        return new SkillProgress { Id = id, Name = name, Icon = icon, Level = level, Prerequisite = prerequisite, Stages = stages };
+    }
+
+    private void OpenSkill(SkillProgress skill)
+    {
+        activeSkill = skill;
+        scrollToRoadmap = true;
+    }
+    private void CloseSkill() => activeSkill = null;
+    private bool skillUnlocked(SkillProgress skill) => !skill.Stages.Any() || completedStages.Any(k => k.StartsWith(skill.Id + ":"));
+    private string GetStageKey(string skillId, string stageId) => $"{skillId}:{stageId}";
+    private string GetLevelBadge(string level) => level switch
+    {
+        "Principiante" => "badge-beginner",
+        "Intermedio" => "badge-intermediate",
+        "Avanzado" => "badge-advanced",
+        _ => "badge-elite"
+    };
+
+    private static string GetIsoWeekKey(DateTime date)
+    {
+        var week = System.Globalization.ISOWeek.GetWeekOfYear(date);
+        var year = System.Globalization.ISOWeek.GetYear(date);
+        return $"{year}-W{week:00}";
+    }
+
+    private async Task ToggleStage(string key)
+    {
+        var previousStages = new HashSet<string>(completedStages);
+        var skill = skills.FirstOrDefault(s => s.Stages.Any(stage => GetStageKey(s.Id, stage.Id) == key));
+        if (skill == null) return;
+
+        var stageIndex = skill.Stages.FindIndex(stage => GetStageKey(skill.Id, stage.Id) == key);
+        if (stageIndex < 0) return;
+
+        if (completedStages.Contains(key))
+        {
+            for (var i = stageIndex; i < skill.Stages.Count; i++)
+                completedStages.Remove(GetStageKey(skill.Id, skill.Stages[i].Id));
+        }
+        else
+        {
+            if (stageIndex > 0 && !completedStages.Contains(GetStageKey(skill.Id, skill.Stages[stageIndex - 1].Id)))
+                return;
+            completedStages.Add(key);
+        }
+
+        if (!await SaveState())
+        {
+            completedStages = previousStages;
+        }
+    }
+
+    private async Task ToggleChallenge(string id)
+    {
+        var previousChallenges = new HashSet<string>(completedChallenges);
+        if (completedChallenges.Contains(id)) completedChallenges.Remove(id);
+        else completedChallenges.Add(id);
+        if (!await SaveState())
+        {
+            completedChallenges = previousChallenges;
+        }
+    }
+
+    private async Task<bool> SaveState()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("caliSupabase.saveAppState", "progressions", new
+            {
+                completedStages,
+                completedChallenges,
+                challengeWeek = GetIsoWeekKey(DateTime.Now)
+            });
+            storageError = "";
+            return true;
+        }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            storageError = "No se pudo guardar el progreso en tu cuenta. " + ex.Message;
+            return false;
+        }
+    }
+
+    private sealed class ProgressionState
+    {
+        [JsonPropertyName("completedStages")]
+        public HashSet<string>? CompletedStages { get; set; }
+        [JsonPropertyName("completedChallenges")]
+        public HashSet<string>? CompletedChallenges { get; set; }
+        [JsonPropertyName("challengeWeek")]
+        public string ChallengeWeek { get; set; } = "";
+    }
+
+    private sealed class SkillProgress
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Icon { get; set; } = "";
+        public string Level { get; set; } = "";
+        public string Prerequisite { get; set; } = "";
+        public List<SkillStage> Stages { get; set; } = new();
+    }
+
+    private sealed class SkillStage
+    {
+        public string Id { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Target { get; set; } = "";
+        public string Requirement { get; set; } = "";
+    }
+
+    private sealed class ChallengeProgress
+    {
+        public string Id { get; set; } = "";
+        public string Icon { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Requirement { get; set; } = "";
+    }
+}

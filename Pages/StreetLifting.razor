@@ -1,0 +1,169 @@
+@page "/street-lifting"
+
+<PageTitle>Street lifting | Academia Muscle Up</PageTitle>
+
+<div class="mb-4">
+    <h2 class="text-white mb-1"><i class="bi bi-shield-shaded text-warning me-2"></i>Street Lifting: Calculadora de RM & Cargas de Lastre</h2>
+    <p class="text-secondary small mb-0">Fórmulas biomecánicas adaptadas al peso corporal más sobrecarga externa en Dominadas y Fondos.</p>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Form Inputs Column -->
+    <div class="col-lg-5">
+        <div class="cali-card h-100">
+            <h5 class="text-white mb-3"><i class="bi bi-sliders text-info me-2"></i>Tus Datos de Levantamiento</h5>
+
+            <div class="mb-3">
+                <label class="form-label text-light small fw-bold">Ejercicio de Street Lifting:</label>
+                <div class="btn-group w-100">
+                    <button class="btn @(exerciseType == "Dominadas" ? "btn-warning" : "btn-outline-secondary")"
+                            @onclick='() => exerciseType = "Dominadas"'>
+                        <i class="bi bi-arrow-up-circle me-1"></i> Dominadas Lastradas
+                    </button>
+                    <button class="btn @(exerciseType == "Fondos" ? "btn-warning" : "btn-outline-secondary")"
+                            @onclick='() => exerciseType = "Fondos"'>
+                        <i class="bi bi-arrow-down-circle me-1"></i> Fondos Lastrados
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-light small fw-bold">Tu Peso Corporal Actual (kg):</label>
+                <div class="input-group">
+                    <input type="number" class="form-control cali-input border-secondary" min="40" max="140" @bind="bodyWeight" @bind:event="oninput" />
+                    <span class="input-group-text bg-dark border-secondary text-secondary">kg</span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-light small fw-bold">Peso Añadido en Cinturón / Lastre (kg):</label>
+                <div class="input-group">
+                    <input type="number" class="form-control cali-input border-secondary" min="0" max="150" step="1.25" @bind="addedWeight" @bind:event="oninput" />
+                    <span class="input-group-text bg-dark border-secondary text-warning fw-bold">+ kg</span>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label text-light small fw-bold d-flex justify-content-between">
+                    <span>Repeticiones Estrictas Conseguidas:</span>
+                    <span class="text-warning fw-bold">@repsCount reps</span>
+                </label>
+                <input type="range" class="form-range" min="1" max="10" @bind="repsCount" @bind:event="oninput" />
+                <div class="d-flex justify-content-between text-muted" style="font-size: 0.75rem;">
+                    <span>1 (RM Directo)</span><span>3 reps</span><span>5 reps</span><span>8 reps</span><span>10 reps</span>
+                </div>
+            </div>
+
+            <div class="p-3 rounded-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid #1e293b;">
+                <div class="small text-secondary">
+                    <i class="bi bi-info-circle text-info me-1"></i>
+                    <strong>Principio de Carga Total:</strong> En calistenia, la fórmula de RM calcula sobre la masa total desplazada: <code>(@bodyWeight kg peso + @addedWeight kg lastre = @TotalLoadedWeight kg total)</code>.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results & Percentages Column -->
+    <div class="col-lg-7">
+        <div class="cali-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <h5 class="text-white mb-3"><i class="bi bi-trophy text-warning me-2"></i>Tu RM Estimado en @exerciseType</h5>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-sm-6">
+                        <div class="p-3 rounded-4 text-center" style="background: rgba(249, 115, 22, 0.15); border: 2px solid #f97316;">
+                            <div class="small text-uppercase text-secondary mb-1">RM Neto en Cinturón</div>
+                            <div class="display-6 fw-extrabold text-warning">+@NetRM kg</div>
+                            <div class="small text-light">Lastre máximo a 1 repetición</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 rounded-4 text-center" style="background: rgba(6, 182, 212, 0.15); border: 2px solid #06b6d4;">
+                            <div class="small text-uppercase text-secondary mb-1">Carga Total Desplazada</div>
+                            <div class="display-6 fw-extrabold text-info">@TotalRM kg</div>
+                            <div class="small text-light">@StrengthRatio% de tu peso corporal</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Percentages Table -->
+                <h6 class="text-white mb-2"><i class="bi bi-table text-info me-2"></i>Tabla de Porcentajes de RM para Planificar Series</h6>
+                <div class="table-responsive mb-3">
+                    <table class="table table-dark table-sm align-middle small mb-0">
+                        <thead>
+                            <tr class="text-secondary border-secondary">
+                                <th>% RM</th>
+                                <th>Reps Sugeridas</th>
+                                <th>Carga Total</th>
+                                <th>Disco a Colgar en Cinturón</th>
+                                <th>Uso en Rutina</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in PercentageRows)
+                            {
+                                <tr class="border-secondary">
+                                    <td class="text-warning fw-bold">@p.Percent%</td>
+                                    <td>@p.RepsTarget</td>
+                                    <td class="text-white">@p.TotalWeight kg</td>
+                                    <td><span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50">+@p.NetPlate kg</span></td>
+                                    <td class="text-secondary small">@p.Application</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Warm-up Pyramid Guide -->
+            <div class="p-3 rounded-3" style="background: rgba(15, 23, 42, 0.9); border: 1px solid #1e293b;">
+                <div class="small text-warning fw-bold mb-1"><i class="bi bi-shield-check me-1"></i> Pirámide de Aproximación Recomendada:</div>
+                <div class="small text-secondary">
+                    1. Peso corporal x 8 reps &rarr; 2. +30% lastre x 5 reps &rarr; 3. +60% lastre x 3 reps &rarr; 4. +85% lastre x 1 rep &rarr; <strong>Series Efectivas Pesadas</strong>.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string exerciseType = "Dominadas";
+    private double bodyWeight = 72;
+    private double addedWeight = 25;
+    private int repsCount = 5;
+
+    private double TotalLoadedWeight => bodyWeight + addedWeight;
+
+    // Epley Formula adapted for total mass
+    private double TotalRM => repsCount == 1 
+        ? TotalLoadedWeight 
+        : Math.Round(TotalLoadedWeight * (1 + (repsCount / 30.0)), 1);
+
+    private double NetRM => Math.Max(0, Math.Round(TotalRM - bodyWeight, 1));
+
+    private int StrengthRatio => bodyWeight > 0 ? (int)Math.Round((TotalRM / bodyWeight) * 100) : 0;
+
+    public class PercentageRow
+    {
+        public int Percent { get; set; }
+        public string RepsTarget { get; set; } = string.Empty;
+        public double TotalWeight { get; set; }
+        public double NetPlate { get; set; }
+        public string Application { get; set; } = string.Empty;
+    }
+
+    private List<PercentageRow> PercentageRows => new List<int> { 95, 90, 85, 80, 75, 70 }
+        .Select(pct =>
+        {
+            var total = Math.Round(TotalRM * (pct / 100.0), 1);
+            var net = Math.Max(0, Math.Round(total - bodyWeight, 1));
+            return new PercentageRow
+            {
+                Percent = pct,
+                RepsTarget = pct switch { 95 => "1-2 reps", 90 => "3-4 reps", 85 => "5 reps (5x5)", 80 => "6-8 reps", 75 => "8-10 reps", _ => "10-12 reps" },
+                TotalWeight = total,
+                NetPlate = net,
+                Application = pct switch { 95 => "Fuerza neural pico", 90 => "Series pesadas 3x3", 85 => "Fuerza 5x5 tradicional", 80 => "Hipertrofia miofibrilar", 75 => "Volumen y técnica", _ => "Resistencia de fuerza" }
+            };
+        }).ToList();
+}
