@@ -11,11 +11,12 @@
 - Agente semanal del blog programado para los domingos a las 20:00 (Chile), con aprobación en Slack.
 - Contexto compartido del proyecto: `CLAUDE.md` y `ESTADO.md`.
 - `main` protegida: exige PR y pipeline aprobado.
-- Mac configurado: compila y ejecuta el sitio en local.
+- Mac configurado: compila y ejecuta el sitio en local, con Claude Code y las cuentas conectadas.
+- Permisos del agente en `.claude/settings.json`: qué hace solo, qué consulta y qué tiene prohibido.
 
 ## En curso
 
-- Configurar el PC con Windows igual que el Mac.
+- Automatizar pruebas y despliegue de prueba desde el Mac.
 
 ## Siguiente
 
@@ -26,6 +27,7 @@
 5. Migrar de .NET 8 (sin soporte desde el 10-11-2026) a .NET 10.
 6. Monitoreo de errores en producción.
 7. Indicadores y dashboard en Power BI con datos autorizados.
+8. Configurar el PC con Windows igual que el Mac.
 
 ## Decisiones
 
