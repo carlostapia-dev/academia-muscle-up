@@ -71,7 +71,7 @@ El workflow `.github/workflows/weekly-blog-agent.yml` usa Claude Code con la sus
 #### Configuración necesaria
 
 1. **Slack:** crea una app en el espacio `Academia Muscle Up`, agrega el permiso de bot `chat:write`, instálala y agrégala a `#academia-muscular`. Habilita **Interactivity & Shortcuts**. Después de desplegar `slack-blog-approval`, configura como Request URL `https://<project-ref>.supabase.co/functions/v1/slack-blog-approval`. Anota el Bot User OAuth Token (`xoxb-...`), el Signing Secret, el ID del canal y tu Member ID de Slack.
-2. **Supabase:** aplica `supabase/migrations/20261229000200_blog_slack_approval.sql` después de `20261229000100_weekly_blog.sql`. En **Edge Functions → Secrets**, configura `BLOG_WEBHOOK_SECRET` (el mismo secreto compartido con GitHub), `BLOG_WEBHOOK_SUPABASE_KEY` (la Secret API key existente), `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_CHANNEL_ID` y `SLACK_APPROVER_USER_ID`.
+2. **Supabase:** aplica `supabase/migrations/20261229000200_blog_slack_approval.sql` después de `20261229000100_weekly_blog.sql`. Las funciones aceptan la Secret API key existente bajo `BLOG_WEBHOOK_SUPABASE_KEY` o `blogwebhook`. En **Edge Functions → Secrets**, configura `BLOG_WEBHOOK_SECRET` (el mismo secreto compartido con GitHub), `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_CHANNEL_ID` y `SLACK_APPROVER_USER_ID`.
 3. Desde la raíz del proyecto, despliega las funciones con la CLI de Supabase:
 
    ```powershell

@@ -18,7 +18,7 @@ Deno.serve(async (request: Request) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const supabaseKey = Deno.env.get("BLOG_WEBHOOK_SUPABASE_KEY");
+    const supabaseKey = Deno.env.get("BLOG_WEBHOOK_SUPABASE_KEY") || Deno.env.get("blogwebhook");
     if (!supabaseUrl || !supabaseKey) {
         console.error("Editorial context Supabase environment is incomplete.");
         return jsonResponse({ error: "El servicio editorial no está configurado." }, 500);
